@@ -1,1 +1,4 @@
-// Package imports declared as modules are added.
+import {
+  "moonbitlang/core/math",
+  "moonbitlang/core/debug",
+}
