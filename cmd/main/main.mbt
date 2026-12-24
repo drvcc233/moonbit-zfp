@@ -1,0 +1,266 @@
+///|
+fn print_usage() -> Unit {
+  println("moonbit-zfp CLI (LLNL/zfp codec v5 pure-MoonBit port)")
+  println("Usage:")
+  println("  zfp compress <input.npy> <output.zfp> [--reversible | --rate R | --precision P | --tolerance T]")
+  println("  zfp decompress <input.zfp> <output.npy>")
+  println("  zfp inspect <input.zfp>")
+  println("  zfp verify <input.npy> <output.zfp>")
+}
+
+///|
+fn format_shape(shape : @zfp.ZfpShape) -> String {
+  match shape {
+    Dim1(nx) => "(\{nx},)"
+    Dim2(nx, ny) => "(\{ny}, \{nx})"
+    Dim3(nx, ny, nz) => "(\{nz}, \{ny}, \{nx})"
+    Dim4(nx, ny, nz, nw) => "(\{nw}, \{nz}, \{ny}, \{nx})"
+  }
+}
+
+///|
+fn format_type(t : @zfp.ZfpType) -> String {
+  match t {
+    Int32 => "int32"
+    Int64 => "int64"
+    Float32 => "float32"
+    Float64 => "float64"
+  }
+}
+
+///|
+fn parse_mode_args(args : Array[String], start : Int) -> @zfp.ZfpMode raise {
+  if start >= args.length() {
+    return @zfp.ZfpMode::Reversible
+  }
+  let mut i = start
+  let mut mode = @zfp.ZfpMode::Reversible
+  while i < args.length() {
+    let flag = args[i]
+    if flag == "--reversible" || flag == "-R" {
+      mode = @zfp.ZfpMode::Reversible
+      i += 1
+    } else if flag == "--rate" || flag == "-r" {
+      if i + 1 >= args.length() {
+        fail("Missing value after \{flag}")
+      }
+      let r = @string.parse_double(args[i + 1])
+      mode = @zfp.ZfpMode::FixedRate(r)
+      i += 2
+    } else if flag == "--precision" || flag == "-p" {
+      if i + 1 >= args.length() {
+        fail("Missing value after \{flag}")
+      }
+      let p = @string.parse_int(args[i + 1])
+      mode = @zfp.ZfpMode::FixedPrecision(p)
+      i += 2
+    } else if flag == "--tolerance" || flag == "-a" {
+      if i + 1 >= args.length() {
+        fail("Missing value after \{flag}")
+      }
+      let tol = @string.parse_double(args[i + 1])
+      mode = @zfp.ZfpMode::FixedAccuracy(tol)
+      i += 2
+    } else {
+      fail("Unknown flag: \{flag}")
+    }
+  }
+  mode
+}
+
+///|
+fn compress_npy_bytes(
+  npy : @zfp.NpyArray,
+  mode : @zfp.ZfpMode,
+) -> Bytes raise @zfp.ZfpError {
+  match npy.payload {
+    Float64Data(vals) => @zfp.compress_f64(vals, npy.shape, mode)
+    Float32Data(vals) => @zfp.compress_f32(vals, npy.shape, mode)
+    Int32Data(vals) => @zfp.compress_i32(vals, npy.shape, mode)
+    Int64Data(vals) => @zfp.compress_i64(vals, npy.shape, mode)
+  }
+}
+
+///|
+fn decompress_to_npy(zfp_bytes : Bytes) -> (@zfp.NpyArray, @zfp.ZfpHeader) raise @zfp.ZfpError {
+  let hdr = @zfp.inspect_header(zfp_bytes)
+  let payload = match hdr.scalar_type {
+    Float64 => {
+      let (vals, _, _) = @zfp.decompress_f64(zfp_bytes)
+      @zfp.NpyPayload::Float64Data(vals)
+    }
+    Float32 => {
+      let (vals, _, _) = @zfp.decompress_f32(zfp_bytes)
+      @zfp.NpyPayload::Float32Data(vals)
+    }
+    Int32 => {
+      let (vals, _, _) = @zfp.decompress_i32(zfp_bytes)
+      @zfp.NpyPayload::Int32Data(vals)
+    }
+    Int64 => {
+      let (vals, _, _) = @zfp.decompress_i64(zfp_bytes)
+      @zfp.NpyPayload::Int64Data(vals)
+    }
+  }
+  ({ scalar_type: hdr.scalar_type, shape: hdr.shape, payload }, hdr)
+}
+
+///|
+fn format_zfp_error(e : @zfp.ZfpError) -> String {
+  match e {
+    InvalidDimensions(msg) => "InvalidDimensions: \{msg}"
+    InvalidParameters(msg) => "InvalidParameters: \{msg}"
+    InvalidHeader(msg) => "InvalidHeader: \{msg}"
+    InvalidInputLength(msg) => "InvalidInputLength: \{msg}"
+    TruncatedStream(msg) => "TruncatedStream: \{msg}"
+    UnsupportedFormat(msg) => "UnsupportedFormat: \{msg}"
+  }
+}
+
+///|
+fn run_cli(args : Array[String]) -> Unit raise {
+  if args.length() < 2 {
+    print_usage()
+    return
+  }
+  let cmd = args[1]
+  if cmd == "--help" || cmd == "-h" || cmd == "help" {
+    print_usage()
+    return
+  }
+  if cmd == "compress" {
+    if args.length() < 4 {
+      fail("compress requires <input.npy> <output.zfp>")
+    }
+    let in_path = args[2]
+    let out_path = args[3]
+    let mode = parse_mode_args(args, 4)
+    let raw = @fs.read_file_to_bytes(in_path)
+    let npy = @zfp.parse_npy(raw) catch {
+      e => fail(format_zfp_error(e))
+    }
+    let compressed = compress_npy_bytes(npy, mode) catch {
+      e => fail(format_zfp_error(e))
+    }
+    @fs.write_bytes_to_file(out_path, compressed)
+    let raw_bytes = npy.shape.element_count() * npy.scalar_type.byte_size()
+    let ratio = raw_bytes.to_double() / compressed.length().to_double()
+    println(
+      "compressed type=\{format_type(npy.scalar_type)} shape=\{format_shape(npy.shape)} raw_bytes=\{raw_bytes} zfp_bytes=\{compressed.length()} ratio=\{ratio}",
+    )
+    return
+  }
+  if cmd == "decompress" {
+    if args.length() < 4 {
+      fail("decompress requires <input.zfp> <output.npy>")
+    }
+    let in_path = args[2]
+    let out_path = args[3]
+    let zfp_bytes = @fs.read_file_to_bytes(in_path)
+    let (npy, hdr) = decompress_to_npy(zfp_bytes) catch {
+      e => fail(format_zfp_error(e))
+    }
+    let out_bytes = @zfp.serialize_npy(npy) catch {
+      e => fail(format_zfp_error(e))
+    }
+    @fs.write_bytes_to_file(out_path, out_bytes)
+    println(
+      "decompressed type=\{format_type(hdr.scalar_type)} shape=\{format_shape(hdr.shape)} mode=\{hdr.params.mode_kind()} out_bytes=\{out_bytes.length()}",
+    )
+    return
+  }
+  if cmd == "inspect" {
+    if args.length() < 3 {
+      fail("inspect requires <input.zfp>")
+    }
+    let zfp_bytes = @fs.read_file_to_bytes(args[2])
+    let hdr = @zfp.inspect_header(zfp_bytes) catch {
+      e => fail(format_zfp_error(e))
+    }
+    let raw_bytes = hdr.shape.element_count() * hdr.scalar_type.byte_size()
+    println("codec_version: \{hdr.codec_version}")
+    println("dtype: \{format_type(hdr.scalar_type)}")
+    println("dims: \{hdr.shape.dims()}")
+    println("shape_numpy: \{format_shape(hdr.shape)}")
+    println("mode: \{hdr.params.mode_kind()}")
+    println(
+      "params: minbits=\{hdr.params.minbits} maxbits=\{hdr.params.maxbits} maxprec=\{hdr.params.maxprec} minexp=\{hdr.params.minexp}",
+    )
+    println("header_bits: \{hdr.header_bits}")
+    println("raw_bytes: \{raw_bytes}")
+    println("compressed_bytes: \{zfp_bytes.length()}")
+    return
+  }
+  if cmd == "verify" {
+    if args.length() < 4 {
+      fail("verify requires <input.npy> <output.zfp>")
+    }
+    let orig_bytes = @fs.read_file_to_bytes(args[2])
+    let zfp_bytes = @fs.read_file_to_bytes(args[3])
+    let orig = @zfp.parse_npy(orig_bytes) catch {
+      e => fail(format_zfp_error(e))
+    }
+    let (dec, hdr) = decompress_to_npy(zfp_bytes) catch {
+      e => fail(format_zfp_error(e))
+    }
+    if orig.shape != hdr.shape || orig.scalar_type != hdr.scalar_type {
+      fail("Metadata mismatch between input .npy and compressed .zfp")
+    }
+    match (orig.payload, dec.payload) {
+      (Float64Data(a), Float64Data(b)) => {
+        let m = @zfp.compute_error_metrics_f64(a, b, zfp_bytes.length()) catch {
+          e => fail(format_zfp_error(e))
+        }
+        println(
+          "verified dtype=float64 count=\{m.element_count} exact=\{m.exact_match} max_abs_err=\{m.max_abs_error} rmse=\{m.rmse} psnr_db=\{m.psnr_db} ratio=\{m.compression_ratio}",
+        )
+      }
+      (Float32Data(a), Float32Data(b)) => {
+        let m = @zfp.compute_error_metrics_f32(a, b, zfp_bytes.length()) catch {
+          e => fail(format_zfp_error(e))
+        }
+        println(
+          "verified dtype=float32 count=\{m.element_count} exact=\{m.exact_match} max_abs_err=\{m.max_abs_error} rmse=\{m.rmse} psnr_db=\{m.psnr_db} ratio=\{m.compression_ratio}",
+        )
+      }
+      (Int32Data(a), Int32Data(b)) => {
+        let mut max_e = 0
+        for i = 0; i < a.length(); i = i + 1 {
+          let d = (a[i] - b[i]).abs()
+          if d > max_e {
+            max_e = d
+          }
+        }
+        println(
+          "verified dtype=int32 count=\{a.length()} exact=\{max_e == 0} max_abs_err=\{max_e}",
+        )
+      }
+      (Int64Data(a), Int64Data(b)) => {
+        let mut max_e = 0L
+        for i = 0; i < a.length(); i = i + 1 {
+          let d = (a[i] - b[i]).abs()
+          if d > max_e {
+            max_e = d
+          }
+        }
+        println(
+          "verified dtype=int64 count=\{a.length()} exact=\{max_e == 0L} max_abs_err=\{max_e}",
+        )
+      }
+      _ => fail("Payload type mismatch")
+    }
+    return
+  }
+  fail("Unknown command: \{cmd}")
+}
+
+///|
+fn main {
+  let args = @env.args()
+  run_cli(args) catch {
+    e => {
+      println("ERROR: \{e}")
+      @env.exit(1)
+    }
+  }
+}
