@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MoonBit toolchain
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> $GITHUB_PATH
+
+      - name: Update mooncakes index
+        run: moon update
+
+      - name: Check formatting
+        run: moon fmt --check
+
+      - name: Check all targets (--deny-warn)
+        run: moon check --deny-warn --target all
+
+      - name: Test all targets (--deny-warn)
+        run: moon test --deny-warn --target all
+
+      - name: Build all targets
+        run: moon build --target all
