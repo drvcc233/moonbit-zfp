@@ -1,7 +1,7 @@
 ///|
 /// Parsed NumPy `.npy` v1.0 / v2.0 container holding typed data and ZFP shape.
 pub(all) enum NpyPayload {
-  Int32Data(Array[Int])
+  Int32Data(Array[Int32])
   Int64Data(Array[Int64])
   Float32Data(Array[Float])
   Float64Data(Array[Double])
@@ -15,7 +15,7 @@ pub(all) struct NpyArray {
 }
 
 ///|
-fn npy_shape_from_dims(dims : Array[Int]) -> ZfpShape raise ZfpError {
+fn npy_shape_from_dims(dims : Array[Int32]) -> ZfpShape raise ZfpError {
   // NumPy C-order stores innermost axis last:
   // 1D: (nx,) -> Dim1(nx)
   // 2D: (ny, nx) -> Dim2(nx, ny)
@@ -54,7 +54,7 @@ fn npy_descr_string(t : ZfpType) -> String {
 }
 
 ///|
-fn find_substring_after(s : String, pat : String, start : Int) -> Int {
+fn find_substring_after(s : String, pat : String, start : Int32) -> Int32 {
   let slen = s.length()
   let plen = pat.length()
   if plen == 0 || start < 0 || start + plen > slen {
@@ -76,7 +76,7 @@ fn find_substring_after(s : String, pat : String, start : Int) -> Int {
 }
 
 ///|
-fn parse_positive_int(tok : String) -> Int raise ZfpError {
+fn parse_positive_int(tok : String) -> Int32 raise ZfpError {
   if tok.is_empty() {
     raise ZfpError::InvalidHeader("Empty dimension token in .npy shape")
   }
@@ -94,7 +94,7 @@ fn parse_positive_int(tok : String) -> Int raise ZfpError {
 ///|
 fn parse_npy_header_dict(
   header_text : String,
-) -> (String, Bool, Array[Int]) raise ZfpError {
+) -> (String, Bool, Array[Int32]) raise ZfpError {
   // Locate 'descr'
   let d_idx = find_substring_after(header_text, "'descr'", 0)
   if d_idx < 0 {
@@ -136,7 +136,7 @@ fn parse_npy_header_dict(
     raise ZfpError::InvalidHeader("Malformed 'shape' tuple in .npy header")
   }
   let inner = header_text[p1 + 1:p2].to_owned()
-  let dims : Array[Int] = []
+  let dims : Array[Int32] = []
   let cur = StringBuilder()
   for i = 0; i < inner.length(); i = i + 1 {
     let ch = inner[i]
@@ -161,7 +161,11 @@ fn parse_npy_header_dict(
 }
 
 ///|
-fn read_u32_with_endian(bytes : Bytes, off : Int, big_endian : Bool) -> UInt {
+fn read_u32_with_endian(
+  bytes : Bytes,
+  off : Int32,
+  big_endian : Bool,
+) -> UInt32 {
   if big_endian {
     (bytes[off].to_int().reinterpret_as_uint() << 24) |
     (bytes[off + 1].to_int().reinterpret_as_uint() << 16) |
@@ -176,7 +180,11 @@ fn read_u32_with_endian(bytes : Bytes, off : Int, big_endian : Bool) -> UInt {
 }
 
 ///|
-fn read_u64_with_endian(bytes : Bytes, off : Int, big_endian : Bool) -> UInt64 {
+fn read_u64_with_endian(
+  bytes : Bytes,
+  off : Int32,
+  big_endian : Bool,
+) -> UInt64 {
   if big_endian {
     (bytes[off].to_int().to_uint64() << 56) |
     (bytes[off + 1].to_int().to_uint64() << 48) |
@@ -199,7 +207,7 @@ fn read_u64_with_endian(bytes : Bytes, off : Int, big_endian : Bool) -> UInt64 {
 }
 
 ///|
-fn push_u32_le(out : Array[Byte], v : UInt) -> Unit {
+fn push_u32_le(out : Array[Byte], v : UInt32) -> Unit {
   out.push((v & 0xFFU).reinterpret_as_int().to_byte())
   out.push(((v >> 8) & 0xFFU).reinterpret_as_int().to_byte())
   out.push(((v >> 16) & 0xFFU).reinterpret_as_int().to_byte())
@@ -312,7 +320,7 @@ pub fn parse_npy(bytes : Bytes) -> NpyArray raise ZfpError {
       NpyPayload::Int64Data(arr)
     }
   }
-  { scalar_type, shape, payload }
+  { scalar_type, shape, payload, }
 }
 
 ///|
@@ -325,7 +333,7 @@ pub fn serialize_npy(arr : NpyArray) -> Bytes raise ZfpError {
   let dict = "{'descr': '\{descr}', 'fortran_order': False, 'shape': \{shape_str}, }"
   let prefix_len = 10
   let total_unpadded = prefix_len + dict.length() + 1
-  let pad_len = (64 - (total_unpadded % 64)) % 64
+  let pad_len = (64 - total_unpadded % 64) % 64
   let hdr_len = dict.length() + pad_len + 1
   let data_bytes = count * arr.scalar_type.byte_size()
   let out : Array[Byte] = Array(capacity=prefix_len + hdr_len + data_bytes)
@@ -350,7 +358,9 @@ pub fn serialize_npy(arr : NpyArray) -> Bytes raise ZfpError {
   match arr.payload {
     Float64Data(vals) => {
       if vals.length() != count {
-        raise ZfpError::InvalidInputLength("Float64 .npy payload length mismatch")
+        raise ZfpError::InvalidInputLength(
+          "Float64 .npy payload length mismatch",
+        )
       }
       for v in vals {
         push_u64_le(out, v.reinterpret_as_uint64())
@@ -358,7 +368,9 @@ pub fn serialize_npy(arr : NpyArray) -> Bytes raise ZfpError {
     }
     Float32Data(vals) => {
       if vals.length() != count {
-        raise ZfpError::InvalidInputLength("Float32 .npy payload length mismatch")
+        raise ZfpError::InvalidInputLength(
+          "Float32 .npy payload length mismatch",
+        )
       }
       for v in vals {
         push_u32_le(out, v.reinterpret_as_uint())

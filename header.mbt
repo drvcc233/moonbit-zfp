@@ -1,5 +1,5 @@
 ///|
-fn clamp_int(v : Int, lo : Int, hi : Int) -> Int {
+fn clamp_int(v : Int32, lo : Int32, hi : Int32) -> Int32 {
   if v < lo {
     lo
   } else if v > hi {
@@ -42,7 +42,9 @@ pub fn encode_field_metadata(
 
 ///|
 /// Decodes 52-bit field metadata matching `zfp_field_set_metadata`.
-pub fn decode_field_metadata(meta_in : UInt64) -> (ZfpType, ZfpShape) raise ZfpError {
+pub fn decode_field_metadata(
+  meta_in : UInt64,
+) -> (ZfpType, ZfpShape) raise ZfpError {
   let mut meta = meta_in
   let type_code = (meta & 0x3UL).to_int() + 1
   meta = meta >> 2
@@ -82,10 +84,15 @@ pub fn decode_field_metadata(meta_in : UInt64) -> (ZfpType, ZfpShape) raise ZfpE
       meta = meta >> 12
       ZfpShape::Dim4(nx, ny, nz, nw)
     }
-    _ => raise ZfpError::InvalidHeader("Unsupported dimension count in ZFP header: \{dims}")
+    _ =>
+      raise ZfpError::InvalidHeader(
+        "Unsupported dimension count in ZFP header: \{dims}",
+      )
   }
   if meta != 0UL {
-    raise ZfpError::InvalidHeader("Non-zero trailing bits in ZFP field metadata")
+    raise ZfpError::InvalidHeader(
+      "Non-zero trailing bits in ZFP field metadata",
+    )
   }
   shape.validate()
   (scalar_type, shape)
@@ -93,7 +100,7 @@ pub fn decode_field_metadata(meta_in : UInt64) -> (ZfpType, ZfpShape) raise ZfpE
 
 ///|
 /// Encodes ZFP compression mode parameters into either 12-bit short or 64-bit long form (`zfp_stream_mode`).
-pub fn encode_stream_mode(params : ZfpParams) -> (UInt64, Int) {
+pub fn encode_stream_mode(params : ZfpParams) -> (UInt64, Int32) {
   let kind = params.mode_kind()
   if kind == "fixed_rate" && params.maxbits <= 2048 {
     return ((params.maxbits - 1).to_uint64(), 12)
@@ -172,7 +179,7 @@ pub fn decode_stream_mode(mode_in : UInt64) -> ZfpParams raise ZfpError {
       "Invalid decoded stream params: minbits=\{minbits}, maxbits=\{maxbits}, maxprec=\{maxprec}",
     )
   }
-  { minbits, maxbits, maxprec, minexp }
+  { minbits, maxbits, maxprec, minexp, }
 }
 
 ///|
@@ -181,7 +188,7 @@ pub fn write_full_header(
   scalar_type : ZfpType,
   shape : ZfpShape,
   params : ZfpParams,
-) -> Int raise ZfpError {
+) -> Int32 raise ZfpError {
   let start = w.wtell()
   // 32-bit magic: 'z', 'f', 'p', codec version 5
   ignore(w.write_bits(0x7AUL, 8))
@@ -223,7 +230,7 @@ pub fn read_full_header(r : BitReader) -> ZfpHeader raise ZfpError {
   let (scalar_type, shape) = decode_field_metadata(meta)
   let mut mode = r.read_bits(12)
   if mode > ZFP_MODE_SHORT_MAX {
-    if (r.bytes.length() * 8) - r.rtell() < 52 {
+    if r.bytes.length() * 8 - r.rtell() < 52 {
       raise ZfpError::TruncatedStream("Truncated extended 64-bit mode header")
     }
     let hi = r.read_bits(52)

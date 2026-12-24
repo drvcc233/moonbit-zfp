@@ -2,7 +2,9 @@
 fn print_usage() -> Unit {
   println("moonbit-zfp CLI (LLNL/zfp codec v5 pure-MoonBit port)")
   println("Usage:")
-  println("  zfp compress <input.npy> <output.zfp> [--reversible | --rate R | --precision P | --tolerance T]")
+  println(
+    "  zfp compress <input.npy> <output.zfp> [--reversible | --rate R | --precision P | --tolerance T]",
+  )
   println("  zfp decompress <input.zfp> <output.npy>")
   println("  zfp inspect <input.zfp>")
   println("  zfp verify <input.npy> <output.zfp>")
@@ -29,7 +31,7 @@ fn format_type(t : @zfp.ZfpType) -> String {
 }
 
 ///|
-fn parse_mode_args(args : Array[String], start : Int) -> @zfp.ZfpMode raise {
+fn parse_mode_args(args : Array[String], start : Int32) -> @zfp.ZfpMode raise {
   if start >= args.length() {
     return @zfp.ZfpMode::Reversible
   }
@@ -82,7 +84,9 @@ fn compress_npy_bytes(
 }
 
 ///|
-fn decompress_to_npy(zfp_bytes : Bytes) -> (@zfp.NpyArray, @zfp.ZfpHeader) raise @zfp.ZfpError {
+fn decompress_to_npy(
+  zfp_bytes : Bytes,
+) -> (@zfp.NpyArray, @zfp.ZfpHeader) raise @zfp.ZfpError {
   let hdr = @zfp.inspect_header(zfp_bytes)
   let payload = match hdr.scalar_type {
     Float64 => {
@@ -102,7 +106,7 @@ fn decompress_to_npy(zfp_bytes : Bytes) -> (@zfp.NpyArray, @zfp.ZfpHeader) raise
       @zfp.NpyPayload::Int64Data(vals)
     }
   }
-  ({ scalar_type: hdr.scalar_type, shape: hdr.shape, payload }, hdr)
+  ({ scalar_type: hdr.scalar_type, shape: hdr.shape, payload, }, hdr)
 }
 
 ///|
@@ -136,9 +140,7 @@ fn run_cli(args : Array[String]) -> Unit raise {
     let out_path = args[3]
     let mode = parse_mode_args(args, 4)
     let raw = @fs.read_file_to_bytes(in_path)
-    let npy = @zfp.parse_npy(raw) catch {
-      e => fail(format_zfp_error(e))
-    }
+    let npy = @zfp.parse_npy(raw) catch { e => fail(format_zfp_error(e)) }
     let compressed = compress_npy_bytes(npy, mode) catch {
       e => fail(format_zfp_error(e))
     }

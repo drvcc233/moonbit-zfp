@@ -1,6 +1,10 @@
 ///|
 test "codec_float: f64 and f32 reversible & fixed-accuracy block round-trip" {
-  let rev_params = @zfp.resolve_params(@zfp.ZfpMode::Reversible, @zfp.ZfpType::Float64, 2)
+  let rev_params = @zfp.resolve_params(
+    @zfp.ZfpMode::Reversible,
+    @zfp.ZfpType::Float64,
+    2,
+  )
   let blk64 = Array::makei(16, fn(i) {
     if i == 0 {
       0.0

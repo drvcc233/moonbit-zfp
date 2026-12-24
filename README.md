@@ -1,0 +1,115 @@
+# moonbit-zfp (`xiefei-coding/zfp`)
+
+Pure-MoonBit implementation (zero C/FFI runtime dependency in the core library) of the **ZFP compressed array format & codec (v5)**, ported directly from [LLNL/zfp](https://github.com/LLNL/zfp) (BSD-3-Clause). Supports **1D, 2D, 3D, and 4D** arrays of `Float64`, `Float32`, `Int32`, and `Int64`, partial boundary blocks (non-multiple-of-4 extents), all 5 ZFP compression modes (`Reversible`, `FixedRate`, `FixedPrecision`, `FixedAccuracy`, `Expert`), built-in NumPy `.npy` v1.0/v2.0 parsing/serialization, and a standalone CLI (`cmd/main`).
+
+Compressed streams produced by `xiefei-coding/zfp` are **bit-for-bit byte-identical** and bidirectionally interoperable with official LLNL `zfpy 1.0.1` across all 1D–4D dimensions, scalar types, and compression modes.
+
+---
+
+## Verified Toolchain & Supported Targets
+
+Verified with:
+
+```text
+moon 0.1.20261207 (454d7df 2026-12-07)
+moonc v1.0.0-rc2+ca74ebe6d (2026-12-04)
+moonrun 0.1.20261207 (454d7df 2026-12-07)
+```
+
+Supported compilation targets (all verified under `--deny-warn`):
+- `wasm`
+- `wasm-gc`
+- `js`
+- `native`
+
+---
+
+## Core Features
+
+- **1D–4D Block Transform & Codec**: Exact orthogonal forward/inverse lifting transform (lossy) and Lorenzo/Pascal transform (reversible), negabinary encoding, `perm_1..perm_4` coefficient ordering, and edge-padded partial blocks (`gather_block_*` / `scatter_block_*`).
+- **5 Compression Modes**:
+  - `Reversible`: bit-exact lossless recovery for integers and floats (including block-floating-point + exact IEEE-754 reinterpret fallback).
+  - `FixedAccuracy(tolerance)`: guarantees `|reconstructed - original| <= tolerance` across arbitrary scales.
+  - `FixedPrecision(prec)`: preserves fixed transform bit-plane precision per block.
+  - `FixedRate(rate)`: fixed bits-per-value (`minbits == maxbits`).
+  - `Expert(minbits, maxbits, maxprec, minexp)`: custom 64-bit extended header parameters.
+- **Official ZFP v5 Header**: 32-bit magic (`zfp\x05`), 52-bit field metadata (dtype + 1D–4D dimensions), 12-bit short & 64-bit extended mode header (`inspect_header`).
+- **Pure-MoonBit NumPy `.npy` v1.0/v2.0 I/O**: Reads `<f8`/`>f8`/`<f4`/`>f4`/`<i4`/`>i4`/`<i8`/`>i8` C-order arrays and writes standard 64-byte aligned `.npy` files (`parse_npy`, `serialize_npy`).
+
+---
+
+## Library Quickstart
+
+```moonbit
+let shape = @zfp.ZfpShape::Dim2(5, 9) // (nx=5, ny=9) -> NumPy shape (9, 5)
+let data = Array::makei(45, fn(i) { i.to_double() * 0.25 - 4.0 })
+
+// Lossless round-trip
+let rev_bytes = @zfp.compress_f64(data, shape, @zfp.ZfpMode::Reversible)
+let (exact_out, _, _) = @zfp.decompress_f64(rev_bytes)
+
+// Error-bounded compression (|err| <= 1e-4)
+let acc_bytes = @zfp.compress_f64(data, shape, @zfp.ZfpMode::FixedAccuracy(1.0e-4))
+let (approx_out, _, hdr) = @zfp.decompress_f64(acc_bytes)
+let metrics = @zfp.compute_error_metrics_f64(data, approx_out, acc_bytes.length())
+```
+
+---
+
+## CLI Usage
+
+Build and run via `moon run cmd/main` or the compiled `native` binary:
+
+```bash
+# Compress NumPy .npy -> .zfp (reversible / error tolerance / precision / fixed rate)
+moon run cmd/main -- compress field.npy field.zfp --reversible
+moon run cmd/main -- compress field.npy field.zfp --tolerance 1e-4
+moon run cmd/main -- compress field.npy field.zfp --precision 20
+moon run cmd/main -- compress field.npy field.zfp --rate 8.0
+
+# Inspect compressed header metadata without full decode
+moon run cmd/main -- inspect field.zfp
+
+# Decompress .zfp -> NumPy .npy
+moon run cmd/main -- decompress field.zfp restored.npy
+
+# Round-trip error & compression ratio verification
+moon run cmd/main -- verify field.npy field.zfp
+```
+
+---
+
+## Oracle Verification (`LLNL/zfp` / `zfpy 1.0.1`)
+
+Run the end-to-end bidirectional oracle suite (`python scripts/oracle_verify.py`):
+
+| Case | NumPy Shape | Dtype | Mode | MoonBit `.zfp` | `zfpy 1.0.1` `.zfp` | Bit-Exact Match | Max Abs Error |
+|---|---|---|---|---:|---:|:---:|---:|
+| `1d_f64_rev` | `(37,)` | `float64` | Reversible | 296 B | 296 B | Yes | `0.000e+00` |
+| `2d_f64_rev` | `(13, 19)` | `float64` | Reversible | 2056 B | 2056 B | Yes | `0.000e+00` |
+| `3d_f64_rev` | `(5, 7, 9)` | `float64` | Reversible | 4392 B | 4392 B | Yes | `0.000e+00` |
+| `4d_f64_rev` | `(3, 5, 4, 6)` | `float64` | Reversible | 7040 B | 7040 B | Yes | `0.000e+00` |
+| `2d_f32_rev` | `(17, 11)` | `float32` | Reversible | 752 B | 752 B | Yes | `0.000e+00` |
+| `2d_i32_rev` | `(15, 13)` | `int32` | Reversible | 664 B | 664 B | Yes | `0.000e+00` |
+| `2d_i64_rev` | `(9, 11)` | `int64` | Reversible | 408 B | 408 B | Yes | `0.000e+00` |
+| `3d_f64_acc` | `(10, 12, 14)` | `float64` | `tolerance=1e-4` | 5952 B | 5952 B | Yes | `1.232e-05` |
+| `2d_f32_acc` | `(21, 25)` | `float32` | `tolerance=1e-3` | 1288 B | 1288 B | Yes | `2.747e-04` |
+| `3d_f64_prec` | `(8, 10, 12)` | `float64` | `precision=20` | 1952 B | 1952 B | Yes | `3.189e-03` |
+| `2d_f64_rate` | `(16, 16)` | `float64` | `rate=8.0` | 272 B | 272 B | Yes | `2.604e-01` |
+
+Every case above is cross-decoded in both directions (`moonbit-zfp -> zfpy` and `zfpy -> moonbit-zfp`).
+
+---
+
+## Known Scope & Boundaries
+
+- Supports contiguous 1D–4D C-order arrays within ZFP codec v5 header dimension limits (`1D <= 2^48`, `2D <= 2^24`, `3D <= 65536`, `4D <= 4096`).
+- `.npy` parser rejects Fortran-order (`fortran_order=True`) and unsupported scalar dtypes (`bool`, `float16`, `complex`) with explicit `ZfpError::UnsupportedFormat`.
+- `Reversible` mode restores exact bit patterns for finite values (`-0.0` normalizes numerically with `0.0` in metric comparisons).
+
+---
+
+## License & Upstream Attribution
+
+- **Project License**: [Apache-2.0](./LICENSE)
+- **Upstream Reference**: [LLNL/zfp](https://github.com/LLNL/zfp) (Copyright (c) 2014-2023, Lawrence Livermore National Security, LLC and other zfp project contributors, **BSD-3-Clause** — see [NOTICE](./NOTICE)).

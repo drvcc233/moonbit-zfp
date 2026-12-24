@@ -2,7 +2,7 @@
 fn[T : Default] compress_blocks_loop(
   data : Array[T],
   shape : ZfpShape,
-  encode_fn : (Array[T], Int) -> Unit,
+  encode_fn : (Array[T], Int32) -> Unit,
 ) -> Unit {
   let dims = shape.dims()
   match shape {
@@ -69,7 +69,7 @@ fn[T : Default] compress_blocks_loop(
 fn[T : Default] decompress_blocks_loop(
   out : Array[T],
   shape : ZfpShape,
-  decode_fn : (Array[T], Int) -> Unit,
+  decode_fn : (Array[T], Int32) -> Unit,
 ) -> Unit {
   let dims = shape.dims()
   let size = 1 << (2 * dims)
@@ -138,10 +138,7 @@ fn[T : Default] decompress_blocks_loop(
 }
 
 ///|
-fn validate_shape_and_len(
-  len : Int,
-  shape : ZfpShape,
-) -> Unit raise ZfpError {
+fn validate_shape_and_len(len : Int32, shape : ZfpShape) -> Unit raise ZfpError {
   shape.validate()
   let expected = shape.element_count()
   if len != expected {
@@ -155,8 +152,8 @@ fn validate_shape_and_len(
 fn encode_int32_dispatch(
   w : BitWriter,
   params : ZfpParams,
-  dims : Int,
-  blk : Array[Int],
+  dims : Int32,
+  blk : Array[Int32],
 ) -> Unit {
   if params.is_reversible() {
     ignore(
@@ -187,11 +184,13 @@ fn encode_int32_dispatch(
 fn decode_int32_dispatch(
   r : BitReader,
   params : ZfpParams,
-  dims : Int,
-  blk : Array[Int],
+  dims : Int32,
+  blk : Array[Int32],
 ) -> Unit {
   if params.is_reversible() {
-    ignore(rev_decode_int_block_32(r, params.minbits, params.maxbits, dims, blk))
+    ignore(
+      rev_decode_int_block_32(r, params.minbits, params.maxbits, dims, blk),
+    )
   } else {
     ignore(
       decode_int_block_32(
@@ -210,7 +209,7 @@ fn decode_int32_dispatch(
 fn encode_int64_dispatch(
   w : BitWriter,
   params : ZfpParams,
-  dims : Int,
+  dims : Int32,
   blk : Array[Int64],
 ) -> Unit {
   if params.is_reversible() {
@@ -242,11 +241,13 @@ fn encode_int64_dispatch(
 fn decode_int64_dispatch(
   r : BitReader,
   params : ZfpParams,
-  dims : Int,
+  dims : Int32,
   blk : Array[Int64],
 ) -> Unit {
   if params.is_reversible() {
-    ignore(rev_decode_int_block_64(r, params.minbits, params.maxbits, dims, blk))
+    ignore(
+      rev_decode_int_block_64(r, params.minbits, params.maxbits, dims, blk),
+    )
   } else {
     ignore(
       decode_int_block_64(
@@ -338,7 +339,7 @@ pub fn decompress_f32(
 ///|
 /// Compresses a 1D-4D `Int` (`Int32`) array into a self-describing ZFP codec v5 byte stream.
 pub fn compress_i32(
-  data : Array[Int],
+  data : Array[Int32],
   shape : ZfpShape,
   mode : ZfpMode,
 ) -> Bytes raise ZfpError {
@@ -356,7 +357,7 @@ pub fn compress_i32(
 /// Decompresses a self-describing ZFP stream containing `Int32` values.
 pub fn decompress_i32(
   stream : Bytes,
-) -> (Array[Int], ZfpShape, ZfpHeader) raise ZfpError {
+) -> (Array[Int32], ZfpShape, ZfpHeader) raise ZfpError {
   let r = BitReader::new(stream)
   let hdr = read_full_header(r)
   if hdr.scalar_type != ZfpType::Int32 {
@@ -414,7 +415,7 @@ pub fn decompress_i64(
 pub fn compute_error_metrics_f64(
   orig : Array[Double],
   recon : Array[Double],
-  compressed_bytes : Int,
+  compressed_bytes : Int32,
 ) -> ZfpMetrics raise ZfpError {
   if orig.length() != recon.length() || orig.is_empty() {
     raise ZfpError::InvalidInputLength(
@@ -436,7 +437,8 @@ pub fn compute_error_metrics_f64(
     if a > max_v {
       max_v = a
     }
-    if a.reinterpret_as_uint64() != b.reinterpret_as_uint64() && !(a == 0.0 && b == 0.0) {
+    if a.reinterpret_as_uint64() != b.reinterpret_as_uint64() &&
+      !(a == 0.0 && b == 0.0) {
       exact = false
     }
     let err = (a - b).abs()
@@ -475,7 +477,7 @@ pub fn compute_error_metrics_f64(
 pub fn compute_error_metrics_f32(
   orig : Array[Float],
   recon : Array[Float],
-  compressed_bytes : Int,
+  compressed_bytes : Int32,
 ) -> ZfpMetrics raise ZfpError {
   if orig.length() != recon.length() || orig.is_empty() {
     raise ZfpError::InvalidInputLength(
@@ -499,7 +501,8 @@ pub fn compute_error_metrics_f32(
     if ad > max_v {
       max_v = ad
     }
-    if a.reinterpret_as_uint() != b.reinterpret_as_uint() && !(ad == 0.0 && bd == 0.0) {
+    if a.reinterpret_as_uint() != b.reinterpret_as_uint() &&
+      !(ad == 0.0 && bd == 0.0) {
       exact = false
     }
     let err = (ad - bd).abs()

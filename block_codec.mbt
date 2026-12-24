@@ -1,5 +1,5 @@
 ///|
-fn min_i(a : Int, b : Int) -> Int {
+fn min_i(a : Int32, b : Int32) -> Int32 {
   if a < b {
     a
   } else {
@@ -8,7 +8,7 @@ fn min_i(a : Int, b : Int) -> Int {
 }
 
 ///|
-fn max_i(a : Int, b : Int) -> Int {
+fn max_i(a : Int32, b : Int32) -> Int32 {
   if a > b {
     a
   } else {
@@ -17,18 +17,18 @@ fn max_i(a : Int, b : Int) -> Int {
 }
 
 ///|
-fn with_maxbits(maxbits : Int, maxprec : Int, size : Int) -> Bool {
+fn with_maxbits(maxbits : Int32, maxprec : Int32, size : Int32) -> Bool {
   (maxprec + 1) * size - 1 > maxbits
 }
 
 ///|
 fn encode_few_ints_32(
   w : BitWriter,
-  maxbits : Int,
-  maxprec : Int,
-  data : Array[UInt],
-  size : Int,
-) -> Int {
+  maxbits : Int32,
+  maxprec : Int32,
+  data : Array[UInt32],
+  size : Int32,
+) -> Int32 {
   let kmin = if 32 > maxprec { 32 - maxprec } else { 0 }
   let mut bits = maxbits
   let mut k = 32
@@ -73,11 +73,11 @@ fn encode_few_ints_32(
 ///|
 fn encode_many_ints_32(
   w : BitWriter,
-  maxbits : Int,
-  maxprec : Int,
-  data : Array[UInt],
-  size : Int,
-) -> Int {
+  maxbits : Int32,
+  maxprec : Int32,
+  data : Array[UInt32],
+  size : Int32,
+) -> Int32 {
   let kmin = if 32 > maxprec { 32 - maxprec } else { 0 }
   let mut bits = maxbits
   let mut k = 32
@@ -120,10 +120,10 @@ fn encode_many_ints_32(
 ///|
 fn encode_few_ints_prec_32(
   w : BitWriter,
-  maxprec : Int,
-  data : Array[UInt],
-  size : Int,
-) -> Int {
+  maxprec : Int32,
+  data : Array[UInt32],
+  size : Int32,
+) -> Int32 {
   let start = w.wtell()
   let kmin = if 32 > maxprec { 32 - maxprec } else { 0 }
   let mut k = 32
@@ -159,10 +159,10 @@ fn encode_few_ints_prec_32(
 ///|
 fn encode_many_ints_prec_32(
   w : BitWriter,
-  maxprec : Int,
-  data : Array[UInt],
-  size : Int,
-) -> Int {
+  maxprec : Int32,
+  data : Array[UInt32],
+  size : Int32,
+) -> Int32 {
   let start = w.wtell()
   let kmin = if 32 > maxprec { 32 - maxprec } else { 0 }
   let mut k = 32
@@ -199,11 +199,11 @@ fn encode_many_ints_prec_32(
 ///|
 pub fn encode_ints_32(
   w : BitWriter,
-  maxbits : Int,
-  maxprec : Int,
-  data : Array[UInt],
-  size : Int,
-) -> Int {
+  maxbits : Int32,
+  maxprec : Int32,
+  data : Array[UInt32],
+  size : Int32,
+) -> Int32 {
   if with_maxbits(maxbits, maxprec, size) {
     if size <= 64 {
       encode_few_ints_32(w, maxbits, maxprec, data, size)
@@ -220,11 +220,11 @@ pub fn encode_ints_32(
 ///|
 fn decode_few_ints_32(
   r : BitReader,
-  maxbits : Int,
-  maxprec : Int,
-  data : Array[UInt],
-  size : Int,
-) -> Int {
+  maxbits : Int32,
+  maxprec : Int32,
+  data : Array[UInt32],
+  size : Int32,
+) -> Int32 {
   let kmin = if 32 > maxprec { 32 - maxprec } else { 0 }
   for i = 0; i < size; i = i + 1 {
     data[i] = 0U
@@ -268,11 +268,11 @@ fn decode_few_ints_32(
 ///|
 fn decode_many_ints_32(
   r : BitReader,
-  maxbits : Int,
-  maxprec : Int,
-  data : Array[UInt],
-  size : Int,
-) -> Int {
+  maxbits : Int32,
+  maxprec : Int32,
+  data : Array[UInt32],
+  size : Int32,
+) -> Int32 {
   let kmin = if 32 > maxprec { 32 - maxprec } else { 0 }
   for i = 0; i < size; i = i + 1 {
     data[i] = 0U
@@ -312,10 +312,10 @@ fn decode_many_ints_32(
 ///|
 fn decode_few_ints_prec_32(
   r : BitReader,
-  maxprec : Int,
-  data : Array[UInt],
-  size : Int,
-) -> Int {
+  maxprec : Int32,
+  data : Array[UInt32],
+  size : Int32,
+) -> Int32 {
   let start = r.rtell()
   let kmin = if 32 > maxprec { 32 - maxprec } else { 0 }
   for i = 0; i < size; i = i + 1 {
@@ -348,10 +348,10 @@ fn decode_few_ints_prec_32(
 ///|
 fn decode_many_ints_prec_32(
   r : BitReader,
-  maxprec : Int,
-  data : Array[UInt],
-  size : Int,
-) -> Int {
+  maxprec : Int32,
+  data : Array[UInt32],
+  size : Int32,
+) -> Int32 {
   let start = r.rtell()
   let kmin = if 32 > maxprec { 32 - maxprec } else { 0 }
   for i = 0; i < size; i = i + 1 {
@@ -380,11 +380,11 @@ fn decode_many_ints_prec_32(
 ///|
 pub fn decode_ints_32(
   r : BitReader,
-  maxbits : Int,
-  maxprec : Int,
-  data : Array[UInt],
-  size : Int,
-) -> Int {
+  maxbits : Int32,
+  maxprec : Int32,
+  data : Array[UInt32],
+  size : Int32,
+) -> Int32 {
   if with_maxbits(maxbits, maxprec, size) {
     if size <= 64 {
       decode_few_ints_32(r, maxbits, maxprec, data, size)
@@ -401,11 +401,11 @@ pub fn decode_ints_32(
 ///|
 fn encode_few_ints_64(
   w : BitWriter,
-  maxbits : Int,
-  maxprec : Int,
+  maxbits : Int32,
+  maxprec : Int32,
   data : Array[UInt64],
-  size : Int,
-) -> Int {
+  size : Int32,
+) -> Int32 {
   let kmin = if 64 > maxprec { 64 - maxprec } else { 0 }
   let mut bits = maxbits
   let mut k = 64
@@ -447,11 +447,11 @@ fn encode_few_ints_64(
 ///|
 fn encode_many_ints_64(
   w : BitWriter,
-  maxbits : Int,
-  maxprec : Int,
+  maxbits : Int32,
+  maxprec : Int32,
   data : Array[UInt64],
-  size : Int,
-) -> Int {
+  size : Int32,
+) -> Int32 {
   let kmin = if 64 > maxprec { 64 - maxprec } else { 0 }
   let mut bits = maxbits
   let mut k = 64
@@ -494,10 +494,10 @@ fn encode_many_ints_64(
 ///|
 fn encode_few_ints_prec_64(
   w : BitWriter,
-  maxprec : Int,
+  maxprec : Int32,
   data : Array[UInt64],
-  size : Int,
-) -> Int {
+  size : Int32,
+) -> Int32 {
   let start = w.wtell()
   let kmin = if 64 > maxprec { 64 - maxprec } else { 0 }
   let mut k = 64
@@ -533,10 +533,10 @@ fn encode_few_ints_prec_64(
 ///|
 fn encode_many_ints_prec_64(
   w : BitWriter,
-  maxprec : Int,
+  maxprec : Int32,
   data : Array[UInt64],
-  size : Int,
-) -> Int {
+  size : Int32,
+) -> Int32 {
   let start = w.wtell()
   let kmin = if 64 > maxprec { 64 - maxprec } else { 0 }
   let mut k = 64
@@ -573,11 +573,11 @@ fn encode_many_ints_prec_64(
 ///|
 pub fn encode_ints_64(
   w : BitWriter,
-  maxbits : Int,
-  maxprec : Int,
+  maxbits : Int32,
+  maxprec : Int32,
   data : Array[UInt64],
-  size : Int,
-) -> Int {
+  size : Int32,
+) -> Int32 {
   if with_maxbits(maxbits, maxprec, size) {
     if size <= 64 {
       encode_few_ints_64(w, maxbits, maxprec, data, size)
@@ -594,11 +594,11 @@ pub fn encode_ints_64(
 ///|
 fn decode_few_ints_64(
   r : BitReader,
-  maxbits : Int,
-  maxprec : Int,
+  maxbits : Int32,
+  maxprec : Int32,
   data : Array[UInt64],
-  size : Int,
-) -> Int {
+  size : Int32,
+) -> Int32 {
   let kmin = if 64 > maxprec { 64 - maxprec } else { 0 }
   for i = 0; i < size; i = i + 1 {
     data[i] = 0UL
@@ -642,11 +642,11 @@ fn decode_few_ints_64(
 ///|
 fn decode_many_ints_64(
   r : BitReader,
-  maxbits : Int,
-  maxprec : Int,
+  maxbits : Int32,
+  maxprec : Int32,
   data : Array[UInt64],
-  size : Int,
-) -> Int {
+  size : Int32,
+) -> Int32 {
   let kmin = if 64 > maxprec { 64 - maxprec } else { 0 }
   for i = 0; i < size; i = i + 1 {
     data[i] = 0UL
@@ -686,10 +686,10 @@ fn decode_many_ints_64(
 ///|
 fn decode_few_ints_prec_64(
   r : BitReader,
-  maxprec : Int,
+  maxprec : Int32,
   data : Array[UInt64],
-  size : Int,
-) -> Int {
+  size : Int32,
+) -> Int32 {
   let start = r.rtell()
   let kmin = if 64 > maxprec { 64 - maxprec } else { 0 }
   for i = 0; i < size; i = i + 1 {
@@ -722,10 +722,10 @@ fn decode_few_ints_prec_64(
 ///|
 fn decode_many_ints_prec_64(
   r : BitReader,
-  maxprec : Int,
+  maxprec : Int32,
   data : Array[UInt64],
-  size : Int,
-) -> Int {
+  size : Int32,
+) -> Int32 {
   let start = r.rtell()
   let kmin = if 64 > maxprec { 64 - maxprec } else { 0 }
   for i = 0; i < size; i = i + 1 {
@@ -754,11 +754,11 @@ fn decode_many_ints_prec_64(
 ///|
 pub fn decode_ints_64(
   r : BitReader,
-  maxbits : Int,
-  maxprec : Int,
+  maxbits : Int32,
+  maxprec : Int32,
   data : Array[UInt64],
-  size : Int,
-) -> Int {
+  size : Int32,
+) -> Int32 {
   if with_maxbits(maxbits, maxprec, size) {
     if size <= 64 {
       decode_few_ints_64(r, maxbits, maxprec, data, size)
@@ -774,7 +774,7 @@ pub fn decode_ints_64(
 
 ///|
 /// Precision required to encode 32-bit block reversibly (`rev_precision`).
-pub fn rev_precision_32(block : Array[UInt], size : Int) -> Int {
+pub fn rev_precision_32(block : Array[UInt32], size : Int32) -> Int32 {
   let mut m = 0U
   for i = 0; i < size; i = i + 1 {
     m = m | block[i]
@@ -794,7 +794,7 @@ pub fn rev_precision_32(block : Array[UInt], size : Int) -> Int {
 
 ///|
 /// Precision required to encode 64-bit block reversibly (`rev_precision`).
-pub fn rev_precision_64(block : Array[UInt64], size : Int) -> Int {
+pub fn rev_precision_64(block : Array[UInt64], size : Int32) -> Int32 {
   let mut m = 0UL
   for i = 0; i < size; i = i + 1 {
     m = m | block[i]
@@ -815,16 +815,16 @@ pub fn rev_precision_64(block : Array[UInt64], size : Int) -> Int {
 ///|
 pub fn encode_int_block_32(
   w : BitWriter,
-  minbits : Int,
-  maxbits : Int,
-  maxprec : Int,
-  dims : Int,
-  iblock : Array[Int],
-) -> Int {
+  minbits : Int32,
+  maxbits : Int32,
+  maxprec : Int32,
+  dims : Int32,
+  iblock : Array[Int32],
+) -> Int32 {
   let size = 1 << (2 * dims)
   let perm = perm_for_dims(dims)
   fwd_xform_i32(iblock, dims)
-  let ublock : Array[UInt] = Array::makei(size, fn(i) {
+  let ublock : Array[UInt32] = Array::makei(size, fn(i) {
     int2uint32(iblock[perm[i]])
   })
   let mut bits = encode_ints_32(w, maxbits, maxprec, ublock, size)
@@ -838,15 +838,15 @@ pub fn encode_int_block_32(
 ///|
 pub fn decode_int_block_32(
   r : BitReader,
-  minbits : Int,
-  maxbits : Int,
-  maxprec : Int,
-  dims : Int,
-  iblock : Array[Int],
-) -> Int {
+  minbits : Int32,
+  maxbits : Int32,
+  maxprec : Int32,
+  dims : Int32,
+  iblock : Array[Int32],
+) -> Int32 {
   let size = 1 << (2 * dims)
   let perm = perm_for_dims(dims)
-  let ublock : Array[UInt] = Array::make(size, 0U)
+  let ublock : Array[UInt32] = Array::make(size, 0U)
   let mut bits = decode_ints_32(r, maxbits, maxprec, ublock, size)
   if bits < minbits {
     r.skip(minbits - bits)
@@ -862,16 +862,16 @@ pub fn decode_int_block_32(
 ///|
 pub fn rev_encode_int_block_32(
   w : BitWriter,
-  minbits : Int,
-  maxbits : Int,
-  maxprec : Int,
-  dims : Int,
-  iblock : Array[Int],
-) -> Int {
+  minbits : Int32,
+  maxbits : Int32,
+  maxprec : Int32,
+  dims : Int32,
+  iblock : Array[Int32],
+) -> Int32 {
   let size = 1 << (2 * dims)
   let perm = perm_for_dims(dims)
   rev_fwd_xform_i32(iblock, dims)
-  let ublock : Array[UInt] = Array::makei(size, fn(i) {
+  let ublock : Array[UInt32] = Array::makei(size, fn(i) {
     int2uint32(iblock[perm[i]])
   })
   let prec = max_i(min_i(rev_precision_32(ublock, size), maxprec), 1)
@@ -887,15 +887,15 @@ pub fn rev_encode_int_block_32(
 ///|
 pub fn rev_decode_int_block_32(
   r : BitReader,
-  minbits : Int,
-  maxbits : Int,
-  dims : Int,
-  iblock : Array[Int],
-) -> Int {
+  minbits : Int32,
+  maxbits : Int32,
+  dims : Int32,
+  iblock : Array[Int32],
+) -> Int32 {
   let size = 1 << (2 * dims)
   let perm = perm_for_dims(dims)
   let prec = r.read_bits(5).to_int() + 1
-  let ublock : Array[UInt] = Array::make(size, 0U)
+  let ublock : Array[UInt32] = Array::make(size, 0U)
   let mut bits = 5 + decode_ints_32(r, maxbits - 5, prec, ublock, size)
   if bits < minbits {
     r.skip(minbits - bits)
@@ -911,12 +911,12 @@ pub fn rev_decode_int_block_32(
 ///|
 pub fn encode_int_block_64(
   w : BitWriter,
-  minbits : Int,
-  maxbits : Int,
-  maxprec : Int,
-  dims : Int,
+  minbits : Int32,
+  maxbits : Int32,
+  maxprec : Int32,
+  dims : Int32,
   iblock : Array[Int64],
-) -> Int {
+) -> Int32 {
   let size = 1 << (2 * dims)
   let perm = perm_for_dims(dims)
   fwd_xform_i64(iblock, dims)
@@ -934,12 +934,12 @@ pub fn encode_int_block_64(
 ///|
 pub fn decode_int_block_64(
   r : BitReader,
-  minbits : Int,
-  maxbits : Int,
-  maxprec : Int,
-  dims : Int,
+  minbits : Int32,
+  maxbits : Int32,
+  maxprec : Int32,
+  dims : Int32,
   iblock : Array[Int64],
-) -> Int {
+) -> Int32 {
   let size = 1 << (2 * dims)
   let perm = perm_for_dims(dims)
   let ublock : Array[UInt64] = Array::make(size, 0UL)
@@ -958,12 +958,12 @@ pub fn decode_int_block_64(
 ///|
 pub fn rev_encode_int_block_64(
   w : BitWriter,
-  minbits : Int,
-  maxbits : Int,
-  maxprec : Int,
-  dims : Int,
+  minbits : Int32,
+  maxbits : Int32,
+  maxprec : Int32,
+  dims : Int32,
   iblock : Array[Int64],
-) -> Int {
+) -> Int32 {
   let size = 1 << (2 * dims)
   let perm = perm_for_dims(dims)
   rev_fwd_xform_i64(iblock, dims)
@@ -983,11 +983,11 @@ pub fn rev_encode_int_block_64(
 ///|
 pub fn rev_decode_int_block_64(
   r : BitReader,
-  minbits : Int,
-  maxbits : Int,
-  dims : Int,
+  minbits : Int32,
+  maxbits : Int32,
+  dims : Int32,
   iblock : Array[Int64],
-) -> Int {
+) -> Int32 {
   let size = 1 << (2 * dims)
   let perm = perm_for_dims(dims)
   let prec = r.read_bits(6).to_int() + 1
@@ -1008,9 +1008,9 @@ pub fn rev_decode_int_block_64(
 /// Pads partial line of length `n` (`0 <= n <= 4`) along stride `s` matching LLNL/zfp `pad_block`.
 pub fn[T : Default] pad_block_line(
   q : Array[T],
-  offset : Int,
-  n : Int,
-  s : Int,
+  offset : Int32,
+  n : Int32,
+  s : Int32,
 ) -> Unit {
   if n == 0 {
     q[offset] = T::default()
@@ -1029,8 +1029,8 @@ pub fn[T : Default] pad_block_line(
 ///|
 pub fn[T : Default] gather_block_1d(
   data : Array[T],
-  bx : Int,
-  nx : Int,
+  bx : Int32,
+  nx : Int32,
 ) -> Array[T] {
   let q = Array::make(4, T::default())
   let rem = min_i(nx - bx, 4)
@@ -1047,8 +1047,8 @@ pub fn[T : Default] gather_block_1d(
 pub fn[T] scatter_block_1d(
   q : Array[T],
   data : Array[T],
-  bx : Int,
-  nx : Int,
+  bx : Int32,
+  nx : Int32,
 ) -> Unit {
   let rem = min_i(nx - bx, 4)
   for x = 0; x < rem; x = x + 1 {
@@ -1059,10 +1059,10 @@ pub fn[T] scatter_block_1d(
 ///|
 pub fn[T : Default] gather_block_2d(
   data : Array[T],
-  bx : Int,
-  by : Int,
-  nx : Int,
-  ny : Int,
+  bx : Int32,
+  by : Int32,
+  nx : Int32,
+  ny : Int32,
 ) -> Array[T] {
   let q = Array::make(16, T::default())
   let mx = min_i(nx - bx, 4)
@@ -1088,10 +1088,10 @@ pub fn[T : Default] gather_block_2d(
 pub fn[T] scatter_block_2d(
   q : Array[T],
   data : Array[T],
-  bx : Int,
-  by : Int,
-  nx : Int,
-  ny : Int,
+  bx : Int32,
+  by : Int32,
+  nx : Int32,
+  ny : Int32,
 ) -> Unit {
   let mx = min_i(nx - bx, 4)
   let my = min_i(ny - by, 4)
@@ -1106,12 +1106,12 @@ pub fn[T] scatter_block_2d(
 ///|
 pub fn[T : Default] gather_block_3d(
   data : Array[T],
-  bx : Int,
-  by : Int,
-  bz : Int,
-  nx : Int,
-  ny : Int,
-  nz : Int,
+  bx : Int32,
+  by : Int32,
+  bz : Int32,
+  nx : Int32,
+  ny : Int32,
+  nz : Int32,
 ) -> Array[T] {
   let q = Array::make(64, T::default())
   let mx = min_i(nx - bx, 4)
@@ -1149,12 +1149,12 @@ pub fn[T : Default] gather_block_3d(
 pub fn[T] scatter_block_3d(
   q : Array[T],
   data : Array[T],
-  bx : Int,
-  by : Int,
-  bz : Int,
-  nx : Int,
-  ny : Int,
-  nz : Int,
+  bx : Int32,
+  by : Int32,
+  bz : Int32,
+  nx : Int32,
+  ny : Int32,
+  nz : Int32,
 ) -> Unit {
   let mx = min_i(nx - bx, 4)
   let my = min_i(ny - by, 4)
@@ -1174,14 +1174,14 @@ pub fn[T] scatter_block_3d(
 ///|
 pub fn[T : Default] gather_block_4d(
   data : Array[T],
-  bx : Int,
-  by : Int,
-  bz : Int,
-  bw : Int,
-  nx : Int,
-  ny : Int,
-  nz : Int,
-  nw : Int,
+  bx : Int32,
+  by : Int32,
+  bz : Int32,
+  bw : Int32,
+  nx : Int32,
+  ny : Int32,
+  nz : Int32,
+  nw : Int32,
 ) -> Array[T] {
   let q = Array::make(256, T::default())
   let mx = min_i(nx - bx, 4)
@@ -1233,14 +1233,14 @@ pub fn[T : Default] gather_block_4d(
 pub fn[T] scatter_block_4d(
   q : Array[T],
   data : Array[T],
-  bx : Int,
-  by : Int,
-  bz : Int,
-  bw : Int,
-  nx : Int,
-  ny : Int,
-  nz : Int,
-  nw : Int,
+  bx : Int32,
+  by : Int32,
+  bz : Int32,
+  bw : Int32,
+  nx : Int32,
+  ny : Int32,
+  nz : Int32,
+  nw : Int32,
 ) -> Unit {
   let mx = min_i(nx - bx, 4)
   let my = min_i(ny - by, 4)

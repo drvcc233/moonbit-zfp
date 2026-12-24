@@ -1,30 +1,35 @@
 ///|
-const EBITS_F32 : Int = 8
+const EBITS_F32 : Int32 = 8
 
 ///|
-const EBIAS_F32 : Int = 127
+const EBIAS_F32 : Int32 = 127
 
 ///|
-const EBITS_F64 : Int = 11
+const EBITS_F64 : Int32 = 11
 
 ///|
-const EBIAS_F64 : Int = 1023
+const EBIAS_F64 : Int32 = 1023
 
 ///|
-const TCMASK_32 : UInt = 0x7FFFFFFFU
+const TCMASK_32 : UInt32 = 0x7FFFFFFFU
 
 ///|
 const TCMASK_64 : UInt64 = 0x7FFFFFFFFFFFFFFFUL
 
 ///|
-fn precision_limit(maxexp : Int, maxprec : Int, minexp : Int, dims : Int) -> Int {
+fn precision_limit(
+  maxexp : Int32,
+  maxprec : Int32,
+  minexp : Int32,
+  dims : Int32,
+) -> Int32 {
   let raw = maxexp - minexp + 2 * dims + 2
   let bounded = if raw < 0 { 0 } else { raw }
   min_i(maxprec, bounded)
 }
 
 ///|
-fn exponent_f64(x : Double) -> Int {
+fn exponent_f64(x : Double) -> Int32 {
   if x > 0.0 {
     let (_, e) = zfp_frexp(x)
     max_i(e, 1 - EBIAS_F64)
@@ -34,7 +39,7 @@ fn exponent_f64(x : Double) -> Int {
 }
 
 ///|
-fn exponent_block_f64(p : Array[Double], n : Int) -> Int {
+fn exponent_block_f64(p : Array[Double], n : Int32) -> Int32 {
   let mut max_val = 0.0
   for i = 0; i < n; i = i + 1 {
     let f = p[i].abs()
@@ -49,8 +54,8 @@ fn exponent_block_f64(p : Array[Double], n : Int) -> Int {
 fn fwd_cast_f64(
   iblock : Array[Int64],
   fblock : Array[Double],
-  n : Int,
-  emax : Int,
+  n : Int32,
+  emax : Int32,
 ) -> Unit {
   let s = zfp_ldexp(1.0, 62 - emax)
   for i = 0; i < n; i = i + 1 {
@@ -62,8 +67,8 @@ fn fwd_cast_f64(
 fn inv_cast_f64(
   iblock : Array[Int64],
   fblock : Array[Double],
-  n : Int,
-  emax : Int,
+  n : Int32,
+  emax : Int32,
 ) -> Unit {
   let s = zfp_ldexp(1.0, emax - 62)
   for i = 0; i < n; i = i + 1 {
@@ -75,8 +80,8 @@ fn inv_cast_f64(
 fn rev_fwd_cast_f64(
   iblock : Array[Int64],
   fblock : Array[Double],
-  n : Int,
-  emax : Int,
+  n : Int32,
+  emax : Int32,
 ) -> Unit {
   if emax != -EBIAS_F64 {
     fwd_cast_f64(iblock, fblock, n, emax)
@@ -91,8 +96,8 @@ fn rev_fwd_cast_f64(
 fn rev_inv_cast_f64(
   iblock : Array[Int64],
   fblock : Array[Double],
-  n : Int,
-  emax : Int,
+  n : Int32,
+  emax : Int32,
 ) -> Unit {
   if emax != -EBIAS_F64 {
     inv_cast_f64(iblock, fblock, n, emax)
@@ -107,8 +112,8 @@ fn rev_inv_cast_f64(
 fn rev_fwd_reversible_f64(
   iblock : Array[Int64],
   fblock : Array[Double],
-  n : Int,
-  emax : Int,
+  n : Int32,
+  emax : Int32,
 ) -> Bool {
   let gblock = Array::make(n, 0.0)
   rev_inv_cast_f64(iblock, gblock, n, emax)
@@ -124,7 +129,7 @@ fn rev_fwd_reversible_f64(
 fn rev_fwd_reinterpret_f64(
   iblock : Array[Int64],
   fblock : Array[Double],
-  n : Int,
+  n : Int32,
 ) -> Unit {
   for i = 0; i < n; i = i + 1 {
     let x = fblock[i].reinterpret_as_int64()
@@ -140,7 +145,7 @@ fn rev_fwd_reinterpret_f64(
 fn rev_inv_reinterpret_f64(
   iblock : Array[Int64],
   fblock : Array[Double],
-  n : Int,
+  n : Int32,
 ) -> Unit {
   for i = 0; i < n; i = i + 1 {
     let x = iblock[i]
@@ -157,9 +162,9 @@ fn rev_inv_reinterpret_f64(
 pub fn encode_float_block_64(
   w : BitWriter,
   params : ZfpParams,
-  dims : Int,
+  dims : Int32,
   fblock : Array[Double],
-) -> Int {
+) -> Int32 {
   let size = 1 << (2 * dims)
   if params.is_reversible() {
     let iblock = Array::make(size, 0L)
@@ -212,9 +217,9 @@ pub fn encode_float_block_64(
 pub fn decode_float_block_64(
   r : BitReader,
   params : ZfpParams,
-  dims : Int,
+  dims : Int32,
   fblock : Array[Double],
-) -> Int {
+) -> Int32 {
   let size = 1 << (2 * dims)
   if params.is_reversible() {
     let iblock = Array::make(size, 0L)
@@ -268,7 +273,7 @@ pub fn decode_float_block_64(
 }
 
 ///|
-fn exponent_f32(x : Float) -> Int {
+fn exponent_f32(x : Float) -> Int32 {
   if x > 0.0F {
     let (_, e) = zfp_frexp(x.to_double())
     max_i(e, 1 - EBIAS_F32)
@@ -278,7 +283,7 @@ fn exponent_f32(x : Float) -> Int {
 }
 
 ///|
-fn exponent_block_f32(p : Array[Float], n : Int) -> Int {
+fn exponent_block_f32(p : Array[Float], n : Int32) -> Int32 {
   let mut max_val : Float = 0.0F
   for i = 0; i < n; i = i + 1 {
     let f = p[i].abs()
@@ -291,10 +296,10 @@ fn exponent_block_f32(p : Array[Float], n : Int) -> Int {
 
 ///|
 fn fwd_cast_f32(
-  iblock : Array[Int],
+  iblock : Array[Int32],
   fblock : Array[Float],
-  n : Int,
-  emax : Int,
+  n : Int32,
+  emax : Int32,
 ) -> Unit {
   let s = Float::from_double(zfp_ldexp(1.0, 30 - emax))
   for i = 0; i < n; i = i + 1 {
@@ -304,10 +309,10 @@ fn fwd_cast_f32(
 
 ///|
 fn inv_cast_f32(
-  iblock : Array[Int],
+  iblock : Array[Int32],
   fblock : Array[Float],
-  n : Int,
-  emax : Int,
+  n : Int32,
+  emax : Int32,
 ) -> Unit {
   let s = Float::from_double(zfp_ldexp(1.0, emax - 30))
   for i = 0; i < n; i = i + 1 {
@@ -317,10 +322,10 @@ fn inv_cast_f32(
 
 ///|
 fn rev_fwd_cast_f32(
-  iblock : Array[Int],
+  iblock : Array[Int32],
   fblock : Array[Float],
-  n : Int,
-  emax : Int,
+  n : Int32,
+  emax : Int32,
 ) -> Unit {
   if emax != -EBIAS_F32 {
     fwd_cast_f32(iblock, fblock, n, emax)
@@ -333,10 +338,10 @@ fn rev_fwd_cast_f32(
 
 ///|
 fn rev_inv_cast_f32(
-  iblock : Array[Int],
+  iblock : Array[Int32],
   fblock : Array[Float],
-  n : Int,
-  emax : Int,
+  n : Int32,
+  emax : Int32,
 ) -> Unit {
   if emax != -EBIAS_F32 {
     inv_cast_f32(iblock, fblock, n, emax)
@@ -349,10 +354,10 @@ fn rev_inv_cast_f32(
 
 ///|
 fn rev_fwd_reversible_f32(
-  iblock : Array[Int],
+  iblock : Array[Int32],
   fblock : Array[Float],
-  n : Int,
-  emax : Int,
+  n : Int32,
+  emax : Int32,
 ) -> Bool {
   let gblock = Array::make(n, (0.0 : Float))
   rev_inv_cast_f32(iblock, gblock, n, emax)
@@ -366,9 +371,9 @@ fn rev_fwd_reversible_f32(
 
 ///|
 fn rev_fwd_reinterpret_f32(
-  iblock : Array[Int],
+  iblock : Array[Int32],
   fblock : Array[Float],
-  n : Int,
+  n : Int32,
 ) -> Unit {
   for i = 0; i < n; i = i + 1 {
     let x = fblock[i].reinterpret_as_int()
@@ -382,9 +387,9 @@ fn rev_fwd_reinterpret_f32(
 
 ///|
 fn rev_inv_reinterpret_f32(
-  iblock : Array[Int],
+  iblock : Array[Int32],
   fblock : Array[Float],
-  n : Int,
+  n : Int32,
 ) -> Unit {
   for i = 0; i < n; i = i + 1 {
     let x = iblock[i]
@@ -401,9 +406,9 @@ fn rev_inv_reinterpret_f32(
 pub fn encode_float_block_32(
   w : BitWriter,
   params : ZfpParams,
-  dims : Int,
+  dims : Int32,
   fblock : Array[Float],
-) -> Int {
+) -> Int32 {
   let size = 1 << (2 * dims)
   if params.is_reversible() {
     let iblock = Array::make(size, 0)
@@ -456,9 +461,9 @@ pub fn encode_float_block_32(
 pub fn decode_float_block_32(
   r : BitReader,
   params : ZfpParams,
-  dims : Int,
+  dims : Int32,
   fblock : Array[Float],
-) -> Int {
+) -> Int32 {
   let size = 1 << (2 * dims)
   if params.is_reversible() {
     let iblock = Array::make(size, 0)

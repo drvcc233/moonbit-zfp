@@ -3,14 +3,22 @@ test "header: matches zfpy golden 4x4 float64 reversible header prefix" {
   // Golden prefix observed directly from zfpy 1.0.1.post0 on np.linspace(0, 1, 16, dtype=float64).reshape(4, 4):
   // 7a 66 70 05 37 00 00 30 00 00 00 88 (first 12 bytes = 96 bits: 32 magic + 52 meta + 12 short mode)
   let w = @zfp.BitWriter::new()
-  let params = @zfp.resolve_params(@zfp.ZfpMode::Reversible, @zfp.ZfpType::Float64, 2)
-  let hbits = @zfp.write_full_header(w, @zfp.ZfpType::Float64, @zfp.ZfpShape::Dim2(4, 4), params)
+  let params = @zfp.resolve_params(
+    @zfp.ZfpMode::Reversible,
+    @zfp.ZfpType::Float64,
+    2,
+  )
+  let hbits = @zfp.write_full_header(
+    w,
+    @zfp.ZfpType::Float64,
+    @zfp.ZfpShape::Dim2(4, 4),
+    params,
+  )
   assert_eq(hbits, 96)
   let bytes = w.to_bytes()
   let expected : Array[Byte] = [
-    b'\x7a', b'\x66', b'\x70', b'\x05',
-    b'\x37', b'\x00', b'\x00', b'\x30',
-    b'\x00', b'\x00', b'\x00', b'\x88',
+    b'\x7a', b'\x66', b'\x70', b'\x05', b'\x37', b'\x00', b'\x00', b'\x30', b'\x00',
+    b'\x00', b'\x00', b'\x88',
   ]
   for i = 0; i < 12; i = i + 1 {
     assert_eq(bytes[i], expected[i])
@@ -39,7 +47,11 @@ test "header: short and expert extended mode round-trips" {
   ]
   for shape in shapes {
     for mode in modes {
-      let params = @zfp.resolve_params(mode, @zfp.ZfpType::Float64, shape.dims())
+      let params = @zfp.resolve_params(
+        mode,
+        @zfp.ZfpType::Float64,
+        shape.dims(),
+      )
       let w = @zfp.BitWriter::new()
       ignore(@zfp.write_full_header(w, @zfp.ZfpType::Float64, shape, params))
       let hdr = @zfp.inspect_header(w.to_bytes())

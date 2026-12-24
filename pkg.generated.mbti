@@ -1,0 +1,275 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "xiefei-coding/zfp"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub const NBMASK32 : UInt32 = 0xAAAAAAAA
+
+pub const NBMASK64 : UInt64 = 0xAAAAAAAAAAAAAAAA
+
+pub const ZFP_CODEC_VERSION : Int32 = 5
+
+pub const ZFP_MAX_BITS : Int32 = 16658
+
+pub const ZFP_MAX_PREC : Int32 = 64
+
+pub const ZFP_MIN_BITS : Int32 = 1
+
+pub const ZFP_MIN_EXP : Int32 = -1074
+
+pub const ZFP_MODE_SHORT_MAX : UInt64 = 4094
+
+pub fn compress_f32(Array[Float], ZfpShape, ZfpMode) -> Bytes raise ZfpError
+
+pub fn compress_f64(Array[Double], ZfpShape, ZfpMode) -> Bytes raise ZfpError
+
+pub fn compress_i32(Array[Int32], ZfpShape, ZfpMode) -> Bytes raise ZfpError
+
+pub fn compress_i64(Array[Int64], ZfpShape, ZfpMode) -> Bytes raise ZfpError
+
+pub fn compute_error_metrics_f32(Array[Float], Array[Float], Int32) -> ZfpMetrics raise ZfpError
+
+pub fn compute_error_metrics_f64(Array[Double], Array[Double], Int32) -> ZfpMetrics raise ZfpError
+
+pub fn decode_field_metadata(UInt64) -> (ZfpType, ZfpShape) raise ZfpError
+
+pub fn decode_float_block_32(BitReader, ZfpParams, Int32, Array[Float]) -> Int32
+
+pub fn decode_float_block_64(BitReader, ZfpParams, Int32, Array[Double]) -> Int32
+
+pub fn decode_int_block_32(BitReader, Int32, Int32, Int32, Int32, Array[Int32]) -> Int32
+
+pub fn decode_int_block_64(BitReader, Int32, Int32, Int32, Int32, Array[Int64]) -> Int32
+
+pub fn decode_ints_32(BitReader, Int32, Int32, Array[UInt32], Int32) -> Int32
+
+pub fn decode_ints_64(BitReader, Int32, Int32, Array[UInt64], Int32) -> Int32
+
+pub fn decode_stream_mode(UInt64) -> ZfpParams raise ZfpError
+
+pub fn decompress_f32(Bytes) -> (Array[Float], ZfpShape, ZfpHeader) raise ZfpError
+
+pub fn decompress_f64(Bytes) -> (Array[Double], ZfpShape, ZfpHeader) raise ZfpError
+
+pub fn decompress_i32(Bytes) -> (Array[Int32], ZfpShape, ZfpHeader) raise ZfpError
+
+pub fn decompress_i64(Bytes) -> (Array[Int64], ZfpShape, ZfpHeader) raise ZfpError
+
+pub fn encode_field_metadata(ZfpType, ZfpShape) -> UInt64 raise ZfpError
+
+pub fn encode_float_block_32(BitWriter, ZfpParams, Int32, Array[Float]) -> Int32
+
+pub fn encode_float_block_64(BitWriter, ZfpParams, Int32, Array[Double]) -> Int32
+
+pub fn encode_int_block_32(BitWriter, Int32, Int32, Int32, Int32, Array[Int32]) -> Int32
+
+pub fn encode_int_block_64(BitWriter, Int32, Int32, Int32, Int32, Array[Int64]) -> Int32
+
+pub fn encode_ints_32(BitWriter, Int32, Int32, Array[UInt32], Int32) -> Int32
+
+pub fn encode_ints_64(BitWriter, Int32, Int32, Array[UInt64], Int32) -> Int32
+
+pub fn encode_stream_mode(ZfpParams) -> (UInt64, Int32)
+
+pub fn fwd_xform_i32(Array[Int32], Int32) -> Unit
+
+pub fn fwd_xform_i64(Array[Int64], Int32) -> Unit
+
+pub fn[T : Default] gather_block_1d(Array[T], Int32, Int32) -> Array[T]
+
+pub fn[T : Default] gather_block_2d(Array[T], Int32, Int32, Int32, Int32) -> Array[T]
+
+pub fn[T : Default] gather_block_3d(Array[T], Int32, Int32, Int32, Int32, Int32, Int32) -> Array[T]
+
+pub fn[T : Default] gather_block_4d(Array[T], Int32, Int32, Int32, Int32, Int32, Int32, Int32, Int32) -> Array[T]
+
+pub fn inspect_header(Bytes) -> ZfpHeader raise ZfpError
+
+pub fn int2uint32(Int32) -> UInt32
+
+pub fn int2uint64(Int64) -> UInt64
+
+pub fn inv_xform_i32(Array[Int32], Int32) -> Unit
+
+pub fn inv_xform_i64(Array[Int64], Int32) -> Unit
+
+pub fn[T : Default] pad_block_line(Array[T], Int32, Int32, Int32) -> Unit
+
+pub fn parse_npy(Bytes) -> NpyArray raise ZfpError
+
+pub let perm_1 : Array[Int32]
+
+pub let perm_2 : Array[Int32]
+
+pub let perm_3 : Array[Int32]
+
+pub let perm_4 : Array[Int32]
+
+pub fn perm_for_dims(Int32) -> Array[Int32]
+
+pub fn read_full_header(BitReader) -> ZfpHeader raise ZfpError
+
+pub fn resolve_params(ZfpMode, ZfpType, Int32) -> ZfpParams raise ZfpError
+
+pub fn rev_decode_int_block_32(BitReader, Int32, Int32, Int32, Array[Int32]) -> Int32
+
+pub fn rev_decode_int_block_64(BitReader, Int32, Int32, Int32, Array[Int64]) -> Int32
+
+pub fn rev_encode_int_block_32(BitWriter, Int32, Int32, Int32, Int32, Array[Int32]) -> Int32
+
+pub fn rev_encode_int_block_64(BitWriter, Int32, Int32, Int32, Int32, Array[Int64]) -> Int32
+
+pub fn rev_fwd_xform_i32(Array[Int32], Int32) -> Unit
+
+pub fn rev_fwd_xform_i64(Array[Int64], Int32) -> Unit
+
+pub fn rev_inv_xform_i32(Array[Int32], Int32) -> Unit
+
+pub fn rev_inv_xform_i64(Array[Int64], Int32) -> Unit
+
+pub fn rev_precision_32(Array[UInt32], Int32) -> Int32
+
+pub fn rev_precision_64(Array[UInt64], Int32) -> Int32
+
+pub fn[T] scatter_block_1d(Array[T], Array[T], Int32, Int32) -> Unit
+
+pub fn[T] scatter_block_2d(Array[T], Array[T], Int32, Int32, Int32, Int32) -> Unit
+
+pub fn[T] scatter_block_3d(Array[T], Array[T], Int32, Int32, Int32, Int32, Int32, Int32) -> Unit
+
+pub fn[T] scatter_block_4d(Array[T], Array[T], Int32, Int32, Int32, Int32, Int32, Int32, Int32, Int32) -> Unit
+
+pub fn serialize_npy(NpyArray) -> Bytes raise ZfpError
+
+pub fn uint2int32(UInt32) -> Int32
+
+pub fn uint2int64(UInt64) -> Int64
+
+pub fn write_full_header(BitWriter, ZfpType, ZfpShape, ZfpParams) -> Int32 raise ZfpError
+
+pub fn zfp_frexp(Double) -> (Double, Int32)
+
+pub fn zfp_ldexp(Double, Int32) -> Double
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror ZfpError {
+  InvalidDimensions(String)
+  InvalidParameters(String)
+  InvalidHeader(String)
+  InvalidInputLength(String)
+  TruncatedStream(String)
+  UnsupportedFormat(String)
+}
+
+// Types and methods
+pub struct BitReader {
+  bytes : Bytes
+  mut byte_pos : Int32
+  mut buffer : UInt64
+  mut bits : Int32
+}
+pub fn BitReader::align(Self) -> Unit
+pub fn BitReader::new(Bytes) -> Self
+pub fn BitReader::read_bit(Self) -> Int32
+pub fn BitReader::read_bits(Self, Int32) -> UInt64
+pub fn BitReader::rtell(Self) -> Int32
+pub fn BitReader::skip(Self, Int32) -> Unit
+
+pub struct BitWriter {
+  words : Array[UInt64]
+  mut buffer : UInt64
+  mut bits : Int32
+}
+pub fn BitWriter::flush(Self) -> Unit
+pub fn BitWriter::new() -> Self
+pub fn BitWriter::pad(Self, Int32) -> Unit
+pub fn BitWriter::to_bytes(Self) -> Bytes
+pub fn BitWriter::write_bit(Self, Int32) -> Unit
+pub fn BitWriter::write_bits(Self, UInt64, Int32) -> UInt64
+pub fn BitWriter::wtell(Self) -> Int32
+
+pub(all) struct NpyArray {
+  scalar_type : ZfpType
+  shape : ZfpShape
+  payload : NpyPayload
+}
+
+pub(all) enum NpyPayload {
+  Int32Data(Array[Int32])
+  Int64Data(Array[Int64])
+  Float32Data(Array[Float])
+  Float64Data(Array[Double])
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ZfpHeader {
+  codec_version : Int32
+  scalar_type : ZfpType
+  shape : ZfpShape
+  params : ZfpParams
+  header_bits : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ZfpMetrics {
+  element_count : Int32
+  uncompressed_bytes : Int32
+  compressed_bytes : Int32
+  compression_ratio : Double
+  max_abs_error : Double
+  rmse : Double
+  psnr_db : Double
+  exact_match : Bool
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ZfpMode {
+  Reversible
+  FixedRate(Double)
+  FixedPrecision(Int32)
+  FixedAccuracy(Double)
+  Expert(Int32, Int32, Int32, Int32)
+}
+pub fn ZfpMode::to_params(Self, ZfpType, Int32) -> ZfpParams raise ZfpError
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ZfpParams {
+  minbits : Int32
+  maxbits : Int32
+  maxprec : Int32
+  minexp : Int32
+}
+pub fn ZfpParams::is_reversible(Self) -> Bool
+pub fn ZfpParams::mode_kind(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ZfpShape {
+  Dim1(Int32)
+  Dim2(Int32, Int32)
+  Dim3(Int32, Int32, Int32)
+  Dim4(Int32, Int32, Int32, Int32)
+}
+pub fn ZfpShape::dims(Self) -> Int32
+pub fn ZfpShape::element_count(Self) -> Int32
+pub fn ZfpShape::extents(Self) -> (Int32, Int32, Int32, Int32)
+pub fn ZfpShape::validate(Self) -> Unit raise ZfpError
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ZfpType {
+  Int32
+  Int64
+  Float32
+  Float64
+}
+pub fn ZfpType::bit_precision(Self) -> Int32
+pub fn ZfpType::byte_size(Self) -> Int32
+pub fn ZfpType::code(Self) -> Int32
+pub fn ZfpType::from_code(Int32) -> Self raise ZfpError
+
+// Type aliases
+
+// Traits

@@ -54,7 +54,11 @@ test "zfp: all 5 compression modes & unit/scale tolerance invariance" {
     2.5 * @math.sin(i.to_double() * 0.2) + 0.01 * i.to_double()
   })
   let tol_m = 1.0e-3
-  let z_m = @zfp.compress_f64(field_m, shape, @zfp.ZfpMode::FixedAccuracy(tol_m))
+  let z_m = @zfp.compress_f64(
+    field_m,
+    shape,
+    @zfp.ZfpMode::FixedAccuracy(tol_m),
+  )
   let (dec_m, _, _) = @zfp.decompress_f64(z_m)
   let m_metrics = @zfp.compute_error_metrics_f64(field_m, dec_m, z_m.length())
   assert_true(m_metrics.max_abs_error <= tol_m)
@@ -76,11 +80,12 @@ test "zfp: all 5 compression modes & unit/scale tolerance invariance" {
   }
 
   // FixedRate, FixedPrecision, Expert
-  for mode in [
-    @zfp.ZfpMode::FixedRate(8.0),
-    @zfp.ZfpMode::FixedPrecision(24),
-    @zfp.ZfpMode::Expert(32, 4096, 28, -20),
-  ] {
+  for
+    mode in [
+      @zfp.ZfpMode::FixedRate(8.0),
+      @zfp.ZfpMode::FixedPrecision(24),
+      @zfp.ZfpMode::Expert(32, 4096, 28, -20),
+    ] {
     let zb = @zfp.compress_f64(field_m, shape, mode)
     let (out, shp, _) = @zfp.decompress_f64(zb)
     assert_eq(shp, shape)
@@ -91,21 +96,23 @@ test "zfp: all 5 compression modes & unit/scale tolerance invariance" {
 
 ///|
 test "zfp: rejects malformed magic, truncated stream, and length mismatch" {
-  let bad = Bytes::from_array([b'\x00', b'\x01', b'\x02', b'\x03', b'\x04', b'\x05'])
+  let bad = Bytes::from_array([
+    b'\x00', b'\x01', b'\x02', b'\x03', b'\x04', b'\x05',
+  ])
   let mut caught = false
-  try {
-    ignore(@zfp.inspect_header(bad))
-  } catch {
+  ignore(@zfp.inspect_header(bad)) catch {
     _ => caught = true
   }
   assert_true(caught)
 
   let mut mismatch = false
-  try {
-    ignore(
-      @zfp.compress_f64([1.0, 2.0, 3.0], @zfp.ZfpShape::Dim2(2, 2), @zfp.ZfpMode::Reversible),
-    )
-  } catch {
+  ignore(
+    @zfp.compress_f64(
+      [1.0, 2.0, 3.0],
+      @zfp.ZfpShape::Dim2(2, 2),
+      @zfp.ZfpMode::Reversible,
+    ),
+  ) catch {
     _ => mismatch = true
   }
   assert_true(mismatch)

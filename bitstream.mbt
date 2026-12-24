@@ -3,21 +3,21 @@
 pub struct BitWriter {
   words : Array[UInt64]
   mut buffer : UInt64
-  mut bits : Int
+  mut bits : Int32
 }
 
 ///|
 pub fn BitWriter::new() -> BitWriter {
-  { words: [], buffer: 0UL, bits: 0 }
+  { words: [], buffer: 0UL, bits: 0, }
 }
 
 ///|
-pub fn BitWriter::wtell(self : BitWriter) -> Int {
+pub fn BitWriter::wtell(self : BitWriter) -> Int32 {
   self.words.length() * 64 + self.bits
 }
 
 ///|
-pub fn BitWriter::write_bit(self : BitWriter, bit : Int) -> Unit {
+pub fn BitWriter::write_bit(self : BitWriter, bit : Int32) -> Unit {
   if (bit & 1) != 0 {
     self.buffer = self.buffer | (1UL << self.bits)
   }
@@ -35,7 +35,7 @@ pub fn BitWriter::write_bit(self : BitWriter, bit : Int) -> Unit {
 pub fn BitWriter::write_bits(
   self : BitWriter,
   value : UInt64,
-  n : Int,
+  n : Int32,
 ) -> UInt64 {
   if n <= 0 {
     return value
@@ -46,11 +46,7 @@ pub fn BitWriter::write_bits(
   if self.bits >= 64 {
     let overflow = self.bits - 64
     self.words.push(self.buffer)
-    self.buffer = if overflow == 0 {
-      0UL
-    } else {
-      masked >> (n - overflow)
-    }
+    self.buffer = if overflow == 0 { 0UL } else { masked >> (n - overflow) }
     self.bits = overflow
   }
   if n >= 64 {
@@ -61,7 +57,7 @@ pub fn BitWriter::write_bits(
 }
 
 ///|
-pub fn BitWriter::pad(self : BitWriter, count : Int) -> Unit {
+pub fn BitWriter::pad(self : BitWriter, count : Int32) -> Unit {
   let mut rem = count
   if rem <= 0 {
     return
@@ -103,14 +99,14 @@ pub fn BitWriter::to_bytes(self : BitWriter) -> Bytes {
 /// Little-endian 64-bit word-aligned bitstream reader matching LLNL/zfp `bitstream.inl`.
 pub struct BitReader {
   bytes : Bytes
-  mut byte_pos : Int
+  mut byte_pos : Int32
   mut buffer : UInt64
-  mut bits : Int
+  mut bits : Int32
 }
 
 ///|
 pub fn BitReader::new(bytes : Bytes) -> BitReader {
-  { bytes, byte_pos: 0, buffer: 0UL, bits: 0 }
+  { bytes, byte_pos: 0, buffer: 0UL, bits: 0, }
 }
 
 ///|
@@ -130,12 +126,12 @@ fn BitReader::read_word_padded(self : BitReader) -> UInt64 {
 }
 
 ///|
-pub fn BitReader::rtell(self : BitReader) -> Int {
+pub fn BitReader::rtell(self : BitReader) -> Int32 {
   self.byte_pos * 8 - self.bits
 }
 
 ///|
-pub fn BitReader::read_bit(self : BitReader) -> Int {
+pub fn BitReader::read_bit(self : BitReader) -> Int32 {
   if self.bits == 0 {
     self.buffer = self.read_word_padded()
     self.bits = 64
@@ -147,7 +143,7 @@ pub fn BitReader::read_bit(self : BitReader) -> Int {
 }
 
 ///|
-pub fn BitReader::read_bits(self : BitReader, n : Int) -> UInt64 {
+pub fn BitReader::read_bits(self : BitReader, n : Int32) -> UInt64 {
   if n <= 0 {
     return 0UL
   }
@@ -177,7 +173,7 @@ pub fn BitReader::read_bits(self : BitReader, n : Int) -> UInt64 {
 }
 
 ///|
-pub fn BitReader::skip(self : BitReader, n : Int) -> Unit {
+pub fn BitReader::skip(self : BitReader, n : Int32) -> Unit {
   if n <= 0 {
     return
   }
