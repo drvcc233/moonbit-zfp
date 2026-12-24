@@ -8,7 +8,13 @@ repository = "https://github.com/xiefei-coding/moonbit-zfp"
 
 license = "Apache-2.0"
 
-keywords = [ "zfp", "compression", "floating-point", "scientific-computing", "numpy" ]
+keywords = [
+  "zfp",
+  "compression",
+  "floating-point",
+  "scientific-computing",
+  "numpy",
+]
 
 preferred_target = "native"
 
