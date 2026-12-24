@@ -1,10 +1,10 @@
-name = "xiefei-coding/zfp"
+name = "drvcc233/zfp"
 
 version = "0.1.0"
 
 readme = "README.md"
 
-repository = "https://github.com/xiefei-coding/moonbit-zfp"
+repository = "https://github.com/drvcc233/moonbit-zfp"
 
 license = "Apache-2.0"
 

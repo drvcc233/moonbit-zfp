@@ -1,5 +1,5 @@
 import {
-  "xiefei-coding/zfp",
+  "drvcc233/zfp",
   "moonbitlang/core/env",
   "moonbitlang/core/string",
   "moonbitlang/x/fs",

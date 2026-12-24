@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "xiefei-coding/zfp"
+package "drvcc233/zfp"
 
 import {
   "moonbitlang/core/debug",

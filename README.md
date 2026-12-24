@@ -1,8 +1,8 @@
-# moonbit-zfp (`xiefei-coding/zfp`)
+# moonbit-zfp (`drvcc233/zfp`)
 
 Pure-MoonBit implementation (zero C/FFI runtime dependency in the core library) of the **ZFP compressed array format & codec (v5)**, ported directly from [LLNL/zfp](https://github.com/LLNL/zfp) (BSD-3-Clause). Supports **1D, 2D, 3D, and 4D** arrays of `Float64`, `Float32`, `Int32`, and `Int64`, partial boundary blocks (non-multiple-of-4 extents), all 5 ZFP compression modes (`Reversible`, `FixedRate`, `FixedPrecision`, `FixedAccuracy`, `Expert`), built-in NumPy `.npy` v1.0/v2.0 parsing/serialization, and a standalone CLI (`cmd/main`).
 
-Compressed streams produced by `xiefei-coding/zfp` are **bit-for-bit byte-identical** and bidirectionally interoperable with official LLNL `zfpy 1.0.1` across all 1D–4D dimensions, scalar types, and compression modes.
+Compressed streams produced by `drvcc233/zfp` are **bit-for-bit byte-identical** and bidirectionally interoperable with official LLNL `zfpy 1.0.1` across all 1D–4D dimensions, scalar types, and compression modes.
 
 ---
 
