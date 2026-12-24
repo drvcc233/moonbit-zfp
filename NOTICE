@@ -1,0 +1,14 @@
+moonbit-zfp (xiefei-coding/zfp)
+Copyright (c) 2026 xiefei-coding
+
+This project is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Upstream Attribution:
+This library is an independent pure-MoonBit port of the ZFP compressed array format
+and codec originally developed by Lawrence Livermore National Security, LLC and
+contributors in LLNL/zfp (https://github.com/LLNL/zfp), which is licensed under the
+BSD-3-Clause License:
+
+  Copyright (c) 2014-2023, Lawrence Livermore National Security, LLC and
+  other zfp project contributors.
+  SPDX-License-Identifier: BSD-3-Clause

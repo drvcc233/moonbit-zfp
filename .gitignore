@@ -1,0 +1,8 @@
+_build/
+target/
+.mooncakes/
+*.zfp
+__pycache__/
+tmp_*/
+scripts/*.npy
+scripts/*.zfp
