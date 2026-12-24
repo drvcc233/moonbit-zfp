@@ -1,0 +1,23 @@
+///|
+test "bitstream: roundtrip across 64-bit word boundaries" {
+  let w = @zfp.BitWriter::new()
+  w.write_bit(1)
+  w.write_bit(0)
+  w.write_bit(1)
+  ignore(w.write_bits(0x123456789ABCDEF0UL, 64))
+  ignore(w.write_bits(0x1F5UL, 9))
+  w.pad(5)
+  ignore(w.write_bits(0xABCDUL, 16))
+  let bytes = w.to_bytes()
+  assert_eq(bytes.length() % 8, 0)
+  let r = @zfp.BitReader::new(bytes)
+  assert_eq(r.read_bit(), 1)
+  assert_eq(r.read_bit(), 0)
+  assert_eq(r.read_bit(), 1)
+  assert_eq(r.read_bits(64), 0x123456789ABCDEF0UL)
+  assert_eq(r.read_bits(9), 0x1F5UL)
+  r.skip(5)
+  assert_eq(r.read_bits(16), 0xABCDUL)
+  r.align()
+  assert_eq(r.rtell(), bytes.length() * 8)
+}
