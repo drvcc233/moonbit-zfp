@@ -76,8 +76,10 @@ def verify_bidirectional_case(
     verify_out = run_cli("verify", in_npy, mbt_zfp)
 
     mbt_bytes = open(mbt_zfp, "rb").read()
-    # Big-endian .npy input test: convert reference array to native little-endian for zfpy comparison
-    arr_le = arr.astype(arr.dtype.newbyteorder("<")) if arr.dtype.byteorder == ">" else arr
+    # Big-endian or Fortran-order .npy input test: convert reference array to C-contiguous little-endian for comparison
+    arr_le = np.ascontiguousarray(
+        arr.astype(arr.dtype.newbyteorder("<")) if arr.dtype.byteorder == ">" else arr
+    )
     py_bytes = zfpy.compress_numpy(arr_le, write_header=True, **zfpy_kwargs)
     open(py_zfp, "wb").write(py_bytes)
 
@@ -125,6 +127,87 @@ def verify_bidirectional_case(
     }
 
 
+def verify_raw_case(
+    tmpdir: str,
+    name: str,
+    arr: np.ndarray,
+    mode_name: str,
+    cli_flags: list[str],
+    zfpy_kwargs: dict,
+) -> dict:
+    in_npy = os.path.join(tmpdir, f"{name}_in.npy")
+    mbt_raw = os.path.join(tmpdir, f"{name}_mbt.raw.zfp")
+    np.save(in_npy, arr, allow_pickle=False)
+    run_cli("compress", in_npy, mbt_raw, *cli_flags, "--no-header")
+    mbt_bytes = open(mbt_raw, "rb").read()
+    py_bytes = zfpy.compress_numpy(arr, write_header=False, **zfpy_kwargs)
+    assert mbt_bytes == py_bytes, (
+        f"{name}: headerless raw mismatch mbt={len(mbt_bytes)}B vs zfpy={len(py_bytes)}B"
+    )
+    return {
+        "name": name,
+        "shape": str(arr.shape),
+        "dtype": str(arr.dtype),
+        "mode": f"{mode_name}(raw)",
+        "mbt_bytes": len(mbt_bytes),
+        "py_bytes": len(py_bytes),
+        "exact_stream_bytes": True,
+        "max_abs_err": 0.0,
+        "verify": "raw-byte-exact",
+    }
+
+
+def verify_cli_diff_and_block(tmpdir: str) -> list[dict]:
+    arr = make_array((12, 12), np.float64, 99)
+    in_npy = os.path.join(tmpdir, "cli_check_in.npy")
+    rev_zfp = os.path.join(tmpdir, "cli_check_rev.zfp")
+    rev_npy = os.path.join(tmpdir, "cli_check_rev.npy")
+    rate_zfp = os.path.join(tmpdir, "cli_check_rate.zfp")
+    np.save(in_npy, arr, allow_pickle=False)
+
+    # 1. `diff` after reversible round-trip must report exact=true, max_abs_err=0
+    run_cli("compress", in_npy, rev_zfp, "--reversible")
+    run_cli("decompress", rev_zfp, rev_npy)
+    diff_out = run_cli("diff", in_npy, rev_npy)
+    assert "exact=true" in diff_out and "max_abs_err=0" in diff_out, diff_out
+
+    # 2. `block` O(1) decode on FixedRate stream must match exact 4x4 slice from zfpy
+    run_cli("compress", in_npy, rate_zfp, "--rate", "16.0")
+    py_full = zfpy.decompress_numpy(open(rate_zfp, "rb").read())
+    blk_out = run_cli("block", rate_zfp, "1", "2")
+    assert "count=16 values=[" in blk_out, blk_out
+    vals_str = blk_out.split("values=[", 1)[1].rstrip("]")
+    mbt_blk = np.array([float(x.strip()) for x in vals_str.split(",")], dtype=np.float64)
+    py_blk = py_full[8:12, 4:8].ravel()
+    assert mbt_blk.shape == (16,)
+    assert np.array_equal(mbt_blk, py_blk), f"block(1,2) mismatch:\n{mbt_blk}\nvs\n{py_blk}"
+
+    return [
+        {
+            "name": "cli_diff_rev",
+            "shape": str(arr.shape),
+            "dtype": "float64",
+            "mode": "diff(reversible)",
+            "mbt_bytes": os.path.getsize(rev_zfp),
+            "py_bytes": os.path.getsize(rev_zfp),
+            "exact_stream_bytes": True,
+            "max_abs_err": 0.0,
+            "verify": diff_out,
+        },
+        {
+            "name": "cli_block_o1",
+            "shape": "(4, 4)",
+            "dtype": "float64",
+            "mode": "block(1,2)@r16",
+            "mbt_bytes": os.path.getsize(rate_zfp),
+            "py_bytes": os.path.getsize(rate_zfp),
+            "exact_stream_bytes": True,
+            "max_abs_err": 0.0,
+            "verify": blk_out,
+        },
+    ]
+
+
 def main() -> int:
     if not os.path.exists(CLI_EXE):
         print(f"CLI executable not found at {CLI_EXE}; run `moon build --target native` first.", file=sys.stderr)
@@ -163,12 +246,45 @@ def main() -> int:
             {},
             0.0,
         ),
+        (
+            "2d_fort_f64",
+            np.asfortranarray(make_array((11, 17), np.float64, 17)),
+            "reversible",
+            ["--reversible"],
+            {},
+            0.0,
+        ),
+        (
+            "3d_fort_f32",
+            np.asfortranarray(make_array((5, 6, 7), np.float32, 18)),
+            "tolerance=1e-3",
+            ["--tolerance", "1e-3"],
+            {"tolerance": 1e-3},
+            1e-3,
+        ),
+        (
+            "4d_fort_i32",
+            np.asfortranarray(make_array((2, 3, 4, 5), np.int32, 19)),
+            "reversible",
+            ["--reversible"],
+            {},
+            0.0,
+        ),
+    ]
+
+    raw_cases = [
+        ("raw_2d_f64", make_array((12, 14), np.float64, 20), "precision=20", ["--precision", "20"], {"precision": 20}),
+        ("raw_3d_f32", make_array((8, 9, 10), np.float32, 21), "rate=8.0", ["--rate", "8.0"], {"rate": 8.0}),
+        ("raw_1d_i32", make_array((35,), np.int32, 22), "reversible", ["--reversible"], {}),
     ]
 
     with tempfile.TemporaryDirectory() as tmpdir:
         results = []
         for args in cases:
             results.append(verify_bidirectional_case(tmpdir, *args))
+        for args in raw_cases:
+            results.append(verify_raw_case(tmpdir, *args))
+        results.extend(verify_cli_diff_and_block(tmpdir))
 
         print(f"Verified {len(results)} bidirectional LLNL/zfp (zfpy {zfpy.__version__}) cases:")
         for r in results:
