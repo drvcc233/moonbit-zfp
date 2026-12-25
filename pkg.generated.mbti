@@ -12,6 +12,16 @@ pub const NBMASK64 : UInt64 = 0xAAAAAAAAAAAAAAAA
 
 pub const ZFP_CODEC_VERSION : Int32 = 5
 
+pub const ZFP_HEADER_FULL : Int32 = 7
+
+pub const ZFP_HEADER_MAGIC : Int32 = 1
+
+pub const ZFP_HEADER_META : Int32 = 2
+
+pub const ZFP_HEADER_MODE : Int32 = 4
+
+pub const ZFP_HEADER_NONE : Int32 = 0
+
 pub const ZFP_MAX_BITS : Int32 = 16658
 
 pub const ZFP_MAX_PREC : Int32 = 64
@@ -26,11 +36,29 @@ pub fn block_count(ZfpShape) -> Int32
 
 pub fn compress_f32(Array[Float], ZfpShape, ZfpMode) -> Bytes raise ZfpError
 
+pub fn compress_f32_raw(Array[Float], ZfpShape, ZfpMode) -> Bytes raise ZfpError
+
 pub fn compress_f64(Array[Double], ZfpShape, ZfpMode) -> Bytes raise ZfpError
+
+pub fn compress_f64_raw(Array[Double], ZfpShape, ZfpMode) -> Bytes raise ZfpError
+
+pub fn compress_i16(Array[Int32], ZfpShape, ZfpMode) -> Bytes raise ZfpError
 
 pub fn compress_i32(Array[Int32], ZfpShape, ZfpMode) -> Bytes raise ZfpError
 
+pub fn compress_i32_raw(Array[Int32], ZfpShape, ZfpMode) -> Bytes raise ZfpError
+
 pub fn compress_i64(Array[Int64], ZfpShape, ZfpMode) -> Bytes raise ZfpError
+
+pub fn compress_i64_raw(Array[Int64], ZfpShape, ZfpMode) -> Bytes raise ZfpError
+
+pub fn compress_strided_f32(Array[Float], StridedLayout, ZfpMode) -> Bytes raise ZfpError
+
+pub fn compress_strided_f64(Array[Double], StridedLayout, ZfpMode) -> Bytes raise ZfpError
+
+pub fn compress_u16(Array[Int32], ZfpShape, ZfpMode) -> Bytes raise ZfpError
+
+pub fn compress_u8(Array[Byte], ZfpShape, ZfpMode) -> Bytes raise ZfpError
 
 pub fn compute_error_metrics_f32(Array[Float], Array[Float], Int32) -> ZfpMetrics raise ZfpError
 
@@ -58,11 +86,35 @@ pub fn decompress_block_at_f64(Bytes, Int32, Int32, Int32, Int32) -> Array[Doubl
 
 pub fn decompress_f32(Bytes) -> (Array[Float], ZfpShape, ZfpHeader) raise ZfpError
 
+pub fn decompress_f32_raw(Bytes, ZfpShape, ZfpMode) -> Array[Float] raise ZfpError
+
 pub fn decompress_f64(Bytes) -> (Array[Double], ZfpShape, ZfpHeader) raise ZfpError
+
+pub fn decompress_f64_raw(Bytes, ZfpShape, ZfpMode) -> Array[Double] raise ZfpError
+
+pub fn decompress_i16(Bytes) -> (Array[Int32], ZfpShape, ZfpHeader) raise ZfpError
 
 pub fn decompress_i32(Bytes) -> (Array[Int32], ZfpShape, ZfpHeader) raise ZfpError
 
+pub fn decompress_i32_raw(Bytes, ZfpShape, ZfpMode) -> Array[Int32] raise ZfpError
+
 pub fn decompress_i64(Bytes) -> (Array[Int64], ZfpShape, ZfpHeader) raise ZfpError
+
+pub fn decompress_i64_raw(Bytes, ZfpShape, ZfpMode) -> Array[Int64] raise ZfpError
+
+pub fn decompress_strided_f32_into(Bytes, Array[Float], StridedLayout) -> ZfpHeader raise ZfpError
+
+pub fn decompress_strided_f64_into(Bytes, Array[Double], StridedLayout) -> ZfpHeader raise ZfpError
+
+pub fn decompress_u16(Bytes) -> (Array[Int32], ZfpShape, ZfpHeader) raise ZfpError
+
+pub fn decompress_u8(Bytes) -> (Array[Byte], ZfpShape, ZfpHeader) raise ZfpError
+
+pub fn demote_i16_array(Array[Int32]) -> Array[Int32]
+
+pub fn demote_u16_array(Array[Int32]) -> Array[Int32]
+
+pub fn demote_u8_block(Array[Int32], Int32) -> Array[Byte]
 
 pub fn encode_field_metadata(ZfpType, ZfpShape) -> UInt64 raise ZfpError
 
@@ -116,6 +168,12 @@ pub let perm_4 : Array[Int32]
 
 pub fn perm_for_dims(Int32) -> Array[Int32]
 
+pub fn promote_i16_array(Array[Int32]) -> Array[Int32] raise ZfpError
+
+pub fn promote_u16_array(Array[Int32]) -> Array[Int32] raise ZfpError
+
+pub fn promote_u8_block(Array[Byte], Int32, Int32) -> Array[Int32]
+
 pub fn read_full_header(BitReader) -> ZfpHeader raise ZfpError
 
 pub fn resolve_params(ZfpMode, ZfpType, Int32) -> ZfpParams raise ZfpError
@@ -149,6 +207,8 @@ pub fn[T] scatter_block_3d(Array[T], Array[T], Int32, Int32, Int32, Int32, Int32
 pub fn[T] scatter_block_4d(Array[T], Array[T], Int32, Int32, Int32, Int32, Int32, Int32, Int32, Int32) -> Unit
 
 pub fn serialize_npy(NpyArray) -> Bytes raise ZfpError
+
+pub fn strided_contiguous(ZfpShape, offset? : Int32) -> StridedLayout
 
 pub fn uint2int32(UInt32) -> Int32
 
@@ -210,6 +270,62 @@ pub(all) enum NpyPayload {
   Float32Data(Array[Float])
   Float64Data(Array[Double])
 }
+
+#derive(Eq, @debug.Debug)
+pub(all) struct StridedLayout {
+  offset : Int32
+  shape : ZfpShape
+  sx : Int32
+  sy : Int32
+  sz : Int32
+  sw : Int32
+}
+
+pub struct ZfpArray1D {
+  nx : Int32
+  nbx : Int32
+  // private fields
+}
+pub fn ZfpArray1D::cache_stats(Self) -> (Int32, Int32, Int32)
+pub fn ZfpArray1D::compressed_bytes(Self) -> Int32
+pub fn ZfpArray1D::flush(Self) -> Unit
+pub fn ZfpArray1D::from_array(Array[Double], rate? : Double, cache_slots? : Int32) -> Self raise ZfpError
+pub fn ZfpArray1D::get(Self, Int32) -> Double
+pub fn ZfpArray1D::new(Int32, rate? : Double, cache_slots? : Int32) -> Self raise ZfpError
+pub fn ZfpArray1D::set(Self, Int32, Double) -> Unit
+pub fn ZfpArray1D::to_array(Self) -> Array[Double]
+
+pub struct ZfpArray2D {
+  nx : Int32
+  ny : Int32
+  nbx : Int32
+  nby : Int32
+  // private fields
+}
+pub fn ZfpArray2D::cache_stats(Self) -> (Int32, Int32, Int32)
+pub fn ZfpArray2D::compressed_bytes(Self) -> Int32
+pub fn ZfpArray2D::flush(Self) -> Unit
+pub fn ZfpArray2D::from_array(Array[Double], Int32, Int32, rate? : Double, cache_slots? : Int32) -> Self raise ZfpError
+pub fn ZfpArray2D::get(Self, Int32, Int32) -> Double
+pub fn ZfpArray2D::new(Int32, Int32, rate? : Double, cache_slots? : Int32) -> Self raise ZfpError
+pub fn ZfpArray2D::set(Self, Int32, Int32, Double) -> Unit
+pub fn ZfpArray2D::to_array(Self) -> Array[Double]
+
+pub struct ZfpArray3D {
+  nx : Int32
+  ny : Int32
+  nz : Int32
+  nbx : Int32
+  nby : Int32
+  nbz : Int32
+  // private fields
+}
+pub fn ZfpArray3D::cache_stats(Self) -> (Int32, Int32, Int32)
+pub fn ZfpArray3D::compressed_bytes(Self) -> Int32
+pub fn ZfpArray3D::flush(Self) -> Unit
+pub fn ZfpArray3D::get(Self, Int32, Int32, Int32) -> Double
+pub fn ZfpArray3D::new(Int32, Int32, Int32, rate? : Double, cache_slots? : Int32) -> Self raise ZfpError
+pub fn ZfpArray3D::set(Self, Int32, Int32, Int32, Double) -> Unit
 
 #derive(Eq, @debug.Debug)
 pub(all) struct ZfpHeader {
