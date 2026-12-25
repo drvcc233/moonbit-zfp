@@ -391,6 +391,170 @@ pub fn decompress_block_at_f32(
 }
 
 ///|
+/// Compresses a 1D-4D `Double` array into a headerless raw ZFP payload (`write_header=False` in zfpy).
+pub fn compress_f64_raw(
+  data : Array[Double],
+  shape : ZfpShape,
+  mode : ZfpMode,
+) -> Bytes raise ZfpError {
+  validate_shape_and_len(data.length(), shape)
+  let params = resolve_params(mode, ZfpType::Float64, shape.dims())
+  let w = BitWriter::new()
+  compress_blocks_loop(data, shape, fn(blk, dims) {
+    ignore(encode_float_block_64(w, params, dims, blk))
+  })
+  w.to_bytes()
+}
+
+///|
+/// Decompresses a headerless raw ZFP payload into a `Float64` array given explicit `shape` and `mode`.
+pub fn decompress_f64_raw(
+  stream : Bytes,
+  shape : ZfpShape,
+  mode : ZfpMode,
+) -> Array[Double] raise ZfpError {
+  shape.validate()
+  let params = resolve_params(mode, ZfpType::Float64, shape.dims())
+  let blocks = block_count(shape)
+  let min_bits = blocks * params.minbits
+  if stream.length() * 8 < min_bits {
+    raise ZfpError::TruncatedStream(
+      "Raw Float64 stream truncated: need \{min_bits} bits, got \{stream.length() * 8}",
+    )
+  }
+  let r = BitReader::new(stream)
+  let out = Array::make(shape.element_count(), 0.0)
+  decompress_blocks_loop(out, shape, fn(blk, dims) {
+    ignore(decode_float_block_64(r, params, dims, blk))
+  })
+  r.align()
+  out
+}
+
+///|
+/// Compresses a 1D-4D `Float` array into a headerless raw ZFP payload (`write_header=False` in zfpy).
+pub fn compress_f32_raw(
+  data : Array[Float],
+  shape : ZfpShape,
+  mode : ZfpMode,
+) -> Bytes raise ZfpError {
+  validate_shape_and_len(data.length(), shape)
+  let params = resolve_params(mode, ZfpType::Float32, shape.dims())
+  let w = BitWriter::new()
+  compress_blocks_loop(data, shape, fn(blk, dims) {
+    ignore(encode_float_block_32(w, params, dims, blk))
+  })
+  w.to_bytes()
+}
+
+///|
+/// Decompresses a headerless raw ZFP payload into a `Float32` array given explicit `shape` and `mode`.
+pub fn decompress_f32_raw(
+  stream : Bytes,
+  shape : ZfpShape,
+  mode : ZfpMode,
+) -> Array[Float] raise ZfpError {
+  shape.validate()
+  let params = resolve_params(mode, ZfpType::Float32, shape.dims())
+  let blocks = block_count(shape)
+  let min_bits = blocks * params.minbits
+  if stream.length() * 8 < min_bits {
+    raise ZfpError::TruncatedStream(
+      "Raw Float32 stream truncated: need \{min_bits} bits, got \{stream.length() * 8}",
+    )
+  }
+  let r = BitReader::new(stream)
+  let out = Array::make(shape.element_count(), (0.0 : Float))
+  decompress_blocks_loop(out, shape, fn(blk, dims) {
+    ignore(decode_float_block_32(r, params, dims, blk))
+  })
+  r.align()
+  out
+}
+
+///|
+/// Compresses a 1D-4D `Int32` array into a headerless raw ZFP payload (`write_header=False` in zfpy).
+pub fn compress_i32_raw(
+  data : Array[Int32],
+  shape : ZfpShape,
+  mode : ZfpMode,
+) -> Bytes raise ZfpError {
+  validate_shape_and_len(data.length(), shape)
+  let params = resolve_params(mode, ZfpType::Int32, shape.dims())
+  let w = BitWriter::new()
+  compress_blocks_loop(data, shape, fn(blk, dims) {
+    encode_int32_dispatch(w, params, dims, blk)
+  })
+  w.to_bytes()
+}
+
+///|
+/// Decompresses a headerless raw ZFP payload into an `Int32` array given explicit `shape` and `mode`.
+pub fn decompress_i32_raw(
+  stream : Bytes,
+  shape : ZfpShape,
+  mode : ZfpMode,
+) -> Array[Int32] raise ZfpError {
+  shape.validate()
+  let params = resolve_params(mode, ZfpType::Int32, shape.dims())
+  let blocks = block_count(shape)
+  let min_bits = blocks * params.minbits
+  if stream.length() * 8 < min_bits {
+    raise ZfpError::TruncatedStream(
+      "Raw Int32 stream truncated: need \{min_bits} bits, got \{stream.length() * 8}",
+    )
+  }
+  let r = BitReader::new(stream)
+  let out = Array::make(shape.element_count(), 0)
+  decompress_blocks_loop(out, shape, fn(blk, dims) {
+    decode_int32_dispatch(r, params, dims, blk)
+  })
+  r.align()
+  out
+}
+
+///|
+/// Compresses a 1D-4D `Int64` array into a headerless raw ZFP payload (`write_header=False` in zfpy).
+pub fn compress_i64_raw(
+  data : Array[Int64],
+  shape : ZfpShape,
+  mode : ZfpMode,
+) -> Bytes raise ZfpError {
+  validate_shape_and_len(data.length(), shape)
+  let params = resolve_params(mode, ZfpType::Int64, shape.dims())
+  let w = BitWriter::new()
+  compress_blocks_loop(data, shape, fn(blk, dims) {
+    encode_int64_dispatch(w, params, dims, blk)
+  })
+  w.to_bytes()
+}
+
+///|
+/// Decompresses a headerless raw ZFP payload into an `Int64` array given explicit `shape` and `mode`.
+pub fn decompress_i64_raw(
+  stream : Bytes,
+  shape : ZfpShape,
+  mode : ZfpMode,
+) -> Array[Int64] raise ZfpError {
+  shape.validate()
+  let params = resolve_params(mode, ZfpType::Int64, shape.dims())
+  let blocks = block_count(shape)
+  let min_bits = blocks * params.minbits
+  if stream.length() * 8 < min_bits {
+    raise ZfpError::TruncatedStream(
+      "Raw Int64 stream truncated: need \{min_bits} bits, got \{stream.length() * 8}",
+    )
+  }
+  let r = BitReader::new(stream)
+  let out = Array::make(shape.element_count(), 0L)
+  decompress_blocks_loop(out, shape, fn(blk, dims) {
+    decode_int64_dispatch(r, params, dims, blk)
+  })
+  r.align()
+  out
+}
+
+///|
 /// Compresses a 1D-4D `Double` array into a self-describing ZFP codec v5 byte stream.
 pub fn compress_f64(
   data : Array[Double],

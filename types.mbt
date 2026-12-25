@@ -17,6 +17,22 @@ pub const ZFP_MIN_EXP : Int32 = -1074
 pub const ZFP_MODE_SHORT_MAX : UInt64 = 4094UL
 
 ///|
+/// Header bitmask constants matching `ZFP_HEADER_*` in `LLNL/zfp/include/zfp.h`.
+pub const ZFP_HEADER_NONE : Int32 = 0
+
+///|
+pub const ZFP_HEADER_MAGIC : Int32 = 1
+
+///|
+pub const ZFP_HEADER_META : Int32 = 2
+
+///|
+pub const ZFP_HEADER_MODE : Int32 = 4
+
+///|
+pub const ZFP_HEADER_FULL : Int32 = 7
+
+///|
 /// Scalar element type stored in a ZFP array (`zfp_type` in LLNL/zfp).
 #derive(Eq, @debug.Debug)
 pub(all) enum ZfpType {
