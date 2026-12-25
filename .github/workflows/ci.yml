@@ -10,18 +10,24 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install MoonBit toolchain
         run: |
           curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
           echo "$HOME/.moon/bin" >> $GITHUB_PATH
 
+      - name: moon version --all
+        run: moon version --all
+
       - name: Update mooncakes index
         run: moon update
 
-      - name: Check formatting
-        run: moon fmt --check
+      - name: Check formatting & generated interfaces
+        run: |
+          moon fmt --check
+          moon info
+          git diff --exit-code pkg.generated.mbti cmd/main/pkg.generated.mbti
 
       - name: Check all targets (--deny-warn)
         run: moon check --deny-warn --target all
@@ -31,3 +37,11 @@ jobs:
 
       - name: Build all targets
         run: moon build --target all
+
+      - name: Run CLI benchmark
+        run: moon run cmd/main -- benchmark
+
+      - name: Bidirectional LLNL/zfp (zfpy) oracle verification
+        run: |
+          python3 -m pip install numpy zfpy
+          python3 scripts/oracle_verify.py

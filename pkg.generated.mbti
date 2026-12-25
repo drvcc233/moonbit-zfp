@@ -22,6 +22,8 @@ pub const ZFP_MIN_EXP : Int32 = -1074
 
 pub const ZFP_MODE_SHORT_MAX : UInt64 = 4094
 
+pub fn block_count(ZfpShape) -> Int32
+
 pub fn compress_f32(Array[Float], ZfpShape, ZfpMode) -> Bytes raise ZfpError
 
 pub fn compress_f64(Array[Double], ZfpShape, ZfpMode) -> Bytes raise ZfpError
@@ -49,6 +51,10 @@ pub fn decode_ints_32(BitReader, Int32, Int32, Array[UInt32], Int32) -> Int32
 pub fn decode_ints_64(BitReader, Int32, Int32, Array[UInt64], Int32) -> Int32
 
 pub fn decode_stream_mode(UInt64) -> ZfpParams raise ZfpError
+
+pub fn decompress_block_at_f32(Bytes, Int32, Int32, Int32, Int32) -> Array[Float] raise ZfpError
+
+pub fn decompress_block_at_f64(Bytes, Int32, Int32, Int32, Int32) -> Array[Double] raise ZfpError
 
 pub fn decompress_f32(Bytes) -> (Array[Float], ZfpShape, ZfpHeader) raise ZfpError
 
