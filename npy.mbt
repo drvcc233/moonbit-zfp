@@ -110,7 +110,7 @@ fn parse_npy_header_dict(
   }
   let descr = header_text[q1 + 1:q2].to_owned()
 
-  // Locate 'fortran_order'
+  // Locate 'fortran_order' (supported cleanly by transposing column-major payloads on parse)
   let f_idx = find_substring_after(header_text, "'fortran_order'", 0)
   let fortran_order = if f_idx >= 0 {
     let true_idx = find_substring_after(header_text, "True", f_idx)
@@ -118,11 +118,6 @@ fn parse_npy_header_dict(
     true_idx >= 0 && (false_idx < 0 || true_idx < false_idx)
   } else {
     false
-  }
-  if fortran_order {
-    raise ZfpError::UnsupportedFormat(
-      "Fortran-order (column-major) .npy arrays are not supported; convert via numpy.ascontiguousarray",
-    )
   }
 
   // Locate 'shape'
@@ -222,7 +217,44 @@ fn push_u64_le(out : Array[Byte], v : UInt64) -> Unit {
 }
 
 ///|
-/// Parses a NumPy `.npy` v1.0/v2.0 binary file supporting `<f8`, `>f8`, `<f4`, `>f4`, `<i4`, `>i4`, `<i8`, `>i8`.
+fn[T : Default] reorder_fortran(src : Array[T], shp : ZfpShape) -> Array[T] {
+  let (nx, ny, nz, nw) = shp.extents()
+  let dst = Array::make(src.length(), T::default())
+  let mut k = 0
+  match shp.dims() {
+    2 =>
+      for y = 0; y < ny; y = y + 1 {
+        for x = 0; x < nx; x = x + 1 {
+          dst[k] = src[x * ny + y]
+          k += 1
+        }
+      }
+    3 =>
+      for z = 0; z < nz; z = z + 1 {
+        for y = 0; y < ny; y = y + 1 {
+          for x = 0; x < nx; x = x + 1 {
+            dst[k] = src[(x * ny + y) * nz + z]
+            k += 1
+          }
+        }
+      }
+    _ =>
+      for w = 0; w < nw; w = w + 1 {
+        for z = 0; z < nz; z = z + 1 {
+          for y = 0; y < ny; y = y + 1 {
+            for x = 0; x < nx; x = x + 1 {
+              dst[k] = src[((x * ny + y) * nz + z) * nw + w]
+              k += 1
+            }
+          }
+        }
+      }
+  }
+  dst
+}
+
+///|
+/// Parses a NumPy `.npy` v1.0/v2.0 binary file supporting `<f8`, `>f8`, `<f4`, `>f4`, `<i4`, `>i4`, `<i8`, `>i8`, and both C-order and Fortran-order.
 pub fn parse_npy(bytes : Bytes) -> NpyArray raise ZfpError {
   if bytes.length() < 10 {
     raise ZfpError::InvalidHeader("File too short to be a valid .npy file")
@@ -265,7 +297,7 @@ pub fn parse_npy(bytes : Bytes) -> NpyArray raise ZfpError {
   for i = hdr_start; i < data_start; i = i + 1 {
     sb.write_char(bytes[i].to_int().unsafe_to_char())
   }
-  let (descr, _, dims) = parse_npy_header_dict(sb.to_string())
+  let (descr, fortran_order, dims) = parse_npy_header_dict(sb.to_string())
   let shape = npy_shape_from_dims(dims)
   shape.validate()
   let (scalar_type, big_endian) = match descr {
@@ -320,7 +352,16 @@ pub fn parse_npy(bytes : Bytes) -> NpyArray raise ZfpError {
       NpyPayload::Int64Data(arr)
     }
   }
-  { scalar_type, shape, payload, }
+  if !fortran_order || shape.dims() == 1 {
+    return { scalar_type, shape, payload, }
+  }
+  let c_payload = match payload {
+    Float64Data(a) => NpyPayload::Float64Data(reorder_fortran(a, shape))
+    Float32Data(a) => NpyPayload::Float32Data(reorder_fortran(a, shape))
+    Int32Data(a) => NpyPayload::Int32Data(reorder_fortran(a, shape))
+    Int64Data(a) => NpyPayload::Int64Data(reorder_fortran(a, shape))
+  }
+  { scalar_type, shape, payload: c_payload, }
 }
 
 ///|
