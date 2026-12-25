@@ -8,6 +8,47 @@ fn print_usage() -> Unit {
   println("  zfp decompress <input.zfp> <output.npy>")
   println("  zfp inspect <input.zfp>")
   println("  zfp verify <input.npy> <output.zfp>")
+  println("  zfp benchmark")
+}
+
+///|
+fn run_benchmark() -> Unit raise {
+  println("moonbit-zfp benchmark (pure MoonBit LLNL/zfp codec v5):")
+  let cases : Array[(String, @zfp.ZfpShape)] = [
+    ("1D-wave(256)", @zfp.ZfpShape::Dim1(256)),
+    ("2D-field(32,32)", @zfp.ZfpShape::Dim2(32, 32)),
+    ("3D-volume(12,12,12)", @zfp.ZfpShape::Dim3(12, 12, 12)),
+    ("4D-tensor(6,6,6,4)", @zfp.ZfpShape::Dim4(6, 6, 6, 4)),
+  ]
+  for item in cases {
+    let (label, shape) = item
+    let n = shape.element_count()
+    let data = Array::makei(n, fn(i) {
+      let x = i.to_double() * 0.05
+      10.0 * @math.sin(x) + 3.0 * @math.cos(x * 0.37) + 0.01 * i.to_double()
+    })
+    let modes : Array[(String, @zfp.ZfpMode)] = [
+      ("reversible", @zfp.ZfpMode::Reversible),
+      ("acc=1e-4", @zfp.ZfpMode::FixedAccuracy(1.0e-4)),
+      ("prec=20", @zfp.ZfpMode::FixedPrecision(20)),
+      ("rate=8.0", @zfp.ZfpMode::FixedRate(8.0)),
+    ]
+    for m_item in modes {
+      let (m_name, mode) = m_item
+      let packed = @zfp.compress_f64(data, shape, mode) catch {
+        e => fail(format_zfp_error(e))
+      }
+      let (recon, _, _) = @zfp.decompress_f64(packed) catch {
+        e => fail(format_zfp_error(e))
+      }
+      let st = @zfp.compute_error_metrics_f64(data, recon, packed.length()) catch {
+        e => fail(format_zfp_error(e))
+      }
+      println(
+        "  \{label} | \{m_name} | \{st.uncompressed_bytes}B -> \{st.compressed_bytes}B (ratio=\{st.compression_ratio}) | exact=\{st.exact_match} max_err=\{st.max_abs_error} rmse=\{st.rmse} psnr=\{st.psnr_db}dB",
+      )
+    }
+  }
 }
 
 ///|
@@ -130,6 +171,10 @@ fn run_cli(args : Array[String]) -> Unit raise {
   let cmd = args[1]
   if cmd == "--help" || cmd == "-h" || cmd == "help" {
     print_usage()
+    return
+  }
+  if cmd == "benchmark" {
+    run_benchmark()
     return
   }
   if cmd == "compress" {

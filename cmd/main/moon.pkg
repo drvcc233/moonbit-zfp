@@ -1,6 +1,7 @@
 import {
   "drvcc233/zfp",
   "moonbitlang/core/env",
+  "moonbitlang/core/math",
   "moonbitlang/core/string",
   "moonbitlang/x/fs",
 }
