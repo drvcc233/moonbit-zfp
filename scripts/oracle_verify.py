@@ -76,19 +76,21 @@ def verify_bidirectional_case(
     verify_out = run_cli("verify", in_npy, mbt_zfp)
 
     mbt_bytes = open(mbt_zfp, "rb").read()
-    py_bytes = zfpy.compress_numpy(arr, write_header=True, **zfpy_kwargs)
+    # Big-endian .npy input test: convert reference array to native little-endian for zfpy comparison
+    arr_le = arr.astype(arr.dtype.newbyteorder("<")) if arr.dtype.byteorder == ">" else arr
+    py_bytes = zfpy.compress_numpy(arr_le, write_header=True, **zfpy_kwargs)
     open(py_zfp, "wb").write(py_bytes)
 
     # Cross-decode 1: zfpy decodes MoonBit's .zfp
     dec_by_py = zfpy.decompress_numpy(mbt_bytes)
-    assert dec_by_py.shape == arr.shape, f"{name}: shape {dec_by_py.shape} != {arr.shape}"
-    assert dec_by_py.dtype == arr.dtype, f"{name}: dtype {dec_by_py.dtype} != {arr.dtype}"
+    assert dec_by_py.shape == arr_le.shape, f"{name}: shape {dec_by_py.shape} != {arr_le.shape}"
+    assert dec_by_py.dtype == arr_le.dtype, f"{name}: dtype {dec_by_py.dtype} != {arr_le.dtype}"
 
     # Cross-decode 2: MoonBit decodes zfpy's .zfp
     run_cli("decompress", py_zfp, from_py_npy)
     dec_by_mbt = np.load(from_py_npy, allow_pickle=False)
-    assert dec_by_mbt.shape == arr.shape, f"{name}: mbt shape {dec_by_mbt.shape} != {arr.shape}"
-    assert dec_by_mbt.dtype == arr.dtype
+    assert dec_by_mbt.shape == arr_le.shape, f"{name}: mbt shape {dec_by_mbt.shape} != {arr_le.shape}"
+    assert dec_by_mbt.dtype == arr_le.dtype
 
     # Self-decode check
     dec_self = np.load(mbt_out_npy, allow_pickle=False)
@@ -97,13 +99,13 @@ def verify_bidirectional_case(
     )
 
     if mode_name == "reversible":
-        assert np.array_equal(dec_by_py, arr), f"{name}: reversible zfpy(mbt) not exact"
-        assert np.array_equal(dec_by_mbt, arr), f"{name}: reversible mbt(py) not exact"
+        assert np.array_equal(dec_by_py, arr_le), f"{name}: reversible zfpy(mbt) not exact"
+        assert np.array_equal(dec_by_mbt, arr_le), f"{name}: reversible mbt(py) not exact"
         max_err = 0.0
     else:
-        max_err = float(np.max(np.abs(dec_by_py.astype(np.float64) - arr.astype(np.float64))))
+        max_err = float(np.max(np.abs(dec_by_py.astype(np.float64) - arr_le.astype(np.float64))))
         max_err_cross = float(
-            np.max(np.abs(dec_by_mbt.astype(np.float64) - arr.astype(np.float64)))
+            np.max(np.abs(dec_by_mbt.astype(np.float64) - arr_le.astype(np.float64)))
         )
         if atol is not None:
             assert max_err <= atol, f"{name}: zfpy(mbt) max_err {max_err} > {atol}"
@@ -134,12 +136,33 @@ def main() -> int:
         ("3d_f64_rev", make_array((5, 7, 9), np.float64, 3), "reversible", ["--reversible"], {}, 0.0),
         ("4d_f64_rev", make_array((3, 5, 4, 6), np.float64, 4), "reversible", ["--reversible"], {}, 0.0),
         ("2d_f32_rev", make_array((17, 11), np.float32, 5), "reversible", ["--reversible"], {}, 0.0),
+        ("4d_f32_rev", make_array((2, 3, 5, 3), np.float32, 12), "reversible", ["--reversible"], {}, 0.0),
         ("2d_i32_rev", make_array((15, 13), np.int32, 6), "reversible", ["--reversible"], {}, 0.0),
+        ("3d_i32_rev", make_array((5, 6, 7), np.int32, 13), "reversible", ["--reversible"], {}, 0.0),
         ("2d_i64_rev", make_array((9, 11), np.int64, 7), "reversible", ["--reversible"], {}, 0.0),
+        ("3d_i64_rev", make_array((4, 5, 6), np.int64, 14), "reversible", ["--reversible"], {}, 0.0),
         ("3d_f64_acc", make_array((10, 12, 14), np.float64, 8), "tolerance=1e-4", ["--tolerance", "1e-4"], {"tolerance": 1e-4}, 1e-4),
         ("2d_f32_acc", make_array((21, 25), np.float32, 9), "tolerance=1e-3", ["--tolerance", "1e-3"], {"tolerance": 1e-3}, 1e-3),
         ("3d_f64_prec", make_array((8, 10, 12), np.float64, 10), "precision=20", ["--precision", "20"], {"precision": 20}, None),
         ("2d_f64_rate", make_array((16, 16), np.float64, 11), "rate=8.0", ["--rate", "8.0"], {"rate": 8.0}, None),
+        ("1d_f64_rate", make_array((64,), np.float64, 15), "rate=16.0", ["--rate", "16.0"], {"rate": 16.0}, None),
+        ("2d_zero_rev", np.zeros((8, 8), dtype=np.float64), "reversible", ["--reversible"], {}, 0.0),
+        (
+            "1d_ext64_rev",
+            np.array([0.0, 1e-315, -1e-312, 1e-200, 1e200, np.inf, -np.inf, -42.125], dtype=np.float64),
+            "reversible",
+            ["--reversible"],
+            {},
+            0.0,
+        ),
+        (
+            "2d_bigend_f64",
+            make_array((6, 9), ">f8", 16),
+            "reversible",
+            ["--reversible"],
+            {},
+            0.0,
+        ),
     ]
 
     with tempfile.TemporaryDirectory() as tmpdir:
