@@ -263,6 +263,134 @@ fn decode_int64_dispatch(
 }
 
 ///|
+/// Returns the total number of 4^d ZFP blocks required for `shape`.
+pub fn block_count(shape : ZfpShape) -> Int32 {
+  let (nx, ny, nz, nw) = shape.extents()
+  let nbx = (nx + 3) / 4
+  let nby = (ny + 3) / 4
+  let nbz = (nz + 3) / 4
+  let nbw = (nw + 3) / 4
+  nbx * nby * nbz * nbw
+}
+
+///|
+fn compute_block_linear_index(
+  shape : ZfpShape,
+  bx : Int32,
+  by : Int32,
+  bz : Int32,
+  bw : Int32,
+) -> Int32 raise ZfpError {
+  let (nx, ny, nz, nw) = shape.extents()
+  let nbx = (nx + 3) / 4
+  let nby = (ny + 3) / 4
+  let nbz = (nz + 3) / 4
+  let nbw = (nw + 3) / 4
+  if bx < 0 ||
+    bx >= nbx ||
+    by < 0 ||
+    by >= nby ||
+    bz < 0 ||
+    bz >= nbz ||
+    bw < 0 ||
+    bw >= nbw {
+    raise ZfpError::InvalidDimensions(
+      "Block coordinates (\{bx}, \{by}, \{bz}, \{bw}) out of bounds (\{nbx}, \{nby}, \{nbz}, \{nbw})",
+    )
+  }
+  ((bw * nbz + bz) * nby + by) * nbx + bx
+}
+
+///|
+fn check_stream_truncation(
+  stream : Bytes,
+  hdr : ZfpHeader,
+) -> Unit raise ZfpError {
+  let blocks = block_count(hdr.shape)
+  let min_total_bits = hdr.header_bits + blocks * hdr.params.minbits
+  let avail_bits = stream.length() * 8
+  if avail_bits < min_total_bits {
+    raise ZfpError::TruncatedStream(
+      "ZFP stream truncated: need at least \{min_total_bits} bits for \{blocks} blocks, got \{avail_bits}",
+    )
+  }
+}
+
+///|
+/// Decodes a single 4^d `Float64` block at 0-based block coordinates `(bx, by, bz, bw)` in O(1)
+/// directly from a `FixedRate` ZFP stream without decoding preceding blocks.
+pub fn decompress_block_at_f64(
+  stream : Bytes,
+  bx : Int32,
+  by : Int32,
+  bz : Int32,
+  bw : Int32,
+) -> Array[Double] raise ZfpError {
+  let r = BitReader::new(stream)
+  let hdr = read_full_header(r)
+  if hdr.scalar_type != ZfpType::Float64 {
+    raise ZfpError::UnsupportedFormat(
+      "Expected Float64 ZFP stream, got \{hdr.scalar_type.code()}",
+    )
+  }
+  if hdr.params.minbits != hdr.params.maxbits {
+    raise ZfpError::UnsupportedFormat(
+      "Random-access block decode requires FixedRate mode (minbits == maxbits)",
+    )
+  }
+  let idx = compute_block_linear_index(hdr.shape, bx, by, bz, bw)
+  let bits_per_block = hdr.params.minbits
+  let target_end_bits = hdr.header_bits + (idx + 1) * bits_per_block
+  if stream.length() * 8 < target_end_bits {
+    raise ZfpError::TruncatedStream(
+      "Truncated stream for block \{idx}: need \{target_end_bits} bits, got \{stream.length() * 8}",
+    )
+  }
+  r.skip(idx * bits_per_block)
+  let dims = hdr.shape.dims()
+  let blk = Array::make(1 << (2 * dims), 0.0)
+  ignore(decode_float_block_64(r, hdr.params, dims, blk))
+  blk
+}
+
+///|
+/// Decodes a single 4^d `Float32` block at 0-based block coordinates `(bx, by, bz, bw)` in O(1)
+/// directly from a `FixedRate` ZFP stream without decoding preceding blocks.
+pub fn decompress_block_at_f32(
+  stream : Bytes,
+  bx : Int32,
+  by : Int32,
+  bz : Int32,
+  bw : Int32,
+) -> Array[Float] raise ZfpError {
+  let r = BitReader::new(stream)
+  let hdr = read_full_header(r)
+  if hdr.scalar_type != ZfpType::Float32 {
+    raise ZfpError::UnsupportedFormat(
+      "Expected Float32 ZFP stream, got \{hdr.scalar_type.code()}",
+    )
+  }
+  if hdr.params.minbits != hdr.params.maxbits {
+    raise ZfpError::UnsupportedFormat(
+      "Random-access block decode requires FixedRate mode (minbits == maxbits)",
+    )
+  }
+  let idx = compute_block_linear_index(hdr.shape, bx, by, bz, bw)
+  let bits_per_block = hdr.params.minbits
+  let target_end_bits = hdr.header_bits + (idx + 1) * bits_per_block
+  if stream.length() * 8 < target_end_bits {
+    raise ZfpError::TruncatedStream(
+      "Truncated stream for block \{idx}: need \{target_end_bits} bits, got \{stream.length() * 8}",
+    )
+  }
+  r.skip(idx * bits_per_block)
+  let dims = hdr.shape.dims()
+  let blk = Array::make(1 << (2 * dims), (0.0 : Float))
+  ignore(decode_float_block_32(r, hdr.params, dims, blk))
+  blk
+}
+
+///|
 /// Compresses a 1D-4D `Double` array into a self-describing ZFP codec v5 byte stream.
 pub fn compress_f64(
   data : Array[Double],
@@ -291,6 +419,7 @@ pub fn decompress_f64(
       "Expected Float64 ZFP stream, got \{hdr.scalar_type.code()}",
     )
   }
+  check_stream_truncation(stream, hdr)
   let out = Array::make(hdr.shape.element_count(), 0.0)
   decompress_blocks_loop(out, hdr.shape, fn(blk, dims) {
     ignore(decode_float_block_64(r, hdr.params, dims, blk))
@@ -328,6 +457,7 @@ pub fn decompress_f32(
       "Expected Float32 ZFP stream, got \{hdr.scalar_type.code()}",
     )
   }
+  check_stream_truncation(stream, hdr)
   let out = Array::make(hdr.shape.element_count(), (0.0 : Float))
   decompress_blocks_loop(out, hdr.shape, fn(blk, dims) {
     ignore(decode_float_block_32(r, hdr.params, dims, blk))
@@ -365,6 +495,7 @@ pub fn decompress_i32(
       "Expected Int32 ZFP stream, got \{hdr.scalar_type.code()}",
     )
   }
+  check_stream_truncation(stream, hdr)
   let out = Array::make(hdr.shape.element_count(), 0)
   decompress_blocks_loop(out, hdr.shape, fn(blk, dims) {
     decode_int32_dispatch(r, hdr.params, dims, blk)
@@ -402,6 +533,7 @@ pub fn decompress_i64(
       "Expected Int64 ZFP stream, got \{hdr.scalar_type.code()}",
     )
   }
+  check_stream_truncation(stream, hdr)
   let out = Array::make(hdr.shape.element_count(), 0L)
   decompress_blocks_loop(out, hdr.shape, fn(blk, dims) {
     decode_int64_dispatch(r, hdr.params, dims, blk)
