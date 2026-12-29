@@ -12,6 +12,7 @@ Tests:
 3. Verifies physical unit/scale invariance (meters vs scaled coordinates).
 """
 
+import json
 import os
 import subprocess
 import sys
@@ -208,6 +209,208 @@ def verify_cli_diff_and_block(tmpdir: str) -> list[dict]:
     ]
 
 
+def verify_cli_analyze_json(tmpdir: str) -> list[dict]:
+    results = []
+    configs = [
+        ("cli_analyze_3d_f64", (9, 11, 13), np.float64, ["--rate", "8.0"], {"rate": 8.0}, 1e-10),
+        ("cli_analyze_2d_f32", (13, 15), np.float32, ["--precision", "16"], {"precision": 16}, 1e-5),
+    ]
+    for name, shape, dtype, cli_flags, zfpy_kwargs, tol in configs:
+        arr = make_array(shape, dtype, 101 if dtype == np.float64 else 102)
+        # Inject localized spike in a non-zero block so worst_block is distinct and deterministic
+        if len(shape) == 3:
+            arr[5, 6, 7] = dtype(1200.0)
+        else:
+            arr[9, 10] = dtype(-950.0)
+
+        in_npy = os.path.join(tmpdir, f"{name}_orig.npy")
+        zfp_path = os.path.join(tmpdir, f"{name}.zfp")
+        np.save(in_npy, arr, allow_pickle=False)
+        run_cli("compress", in_npy, zfp_path, *cli_flags)
+
+        zfp_bytes = open(zfp_path, "rb").read()
+        py_bytes = zfpy.compress_numpy(arr, write_header=True, **zfpy_kwargs)
+        assert zfp_bytes == py_bytes, f"{name}: stream bytes mismatch"
+        py_recon = zfpy.decompress_numpy(zfp_bytes)
+
+        out_json = run_cli("analyze", in_npy, zfp_path, "--json")
+        rep = json.loads(out_json)
+
+        diff = np.abs(arr.astype(np.float64) - py_recon.astype(np.float64))
+        np_rmse = float(np.sqrt(np.mean(diff ** 2)))
+        np_max_err = float(np.max(diff))
+        assert abs(rep["global_rmse"] - np_rmse) <= tol, f"{name}: rmse {rep['global_rmse']} vs {np_rmse}"
+        assert abs(rep["global_max_abs_error"] - np_max_err) <= tol, (
+            f"{name}: max_err {rep['global_max_abs_error']} vs {np_max_err}"
+        )
+
+        # Independently find worst 4^d block via NumPy (note NumPy axis order is (..., z, y, x))
+        worst_coords = None
+        worst_rmse = -1.0
+        if len(shape) == 3:
+            nz, ny, nx = shape
+            for bz in range((nz + 3) // 4):
+                for by in range((ny + 3) // 4):
+                    for bx in range((nx + 3) // 4):
+                        sl = diff[bz * 4 : (bz + 1) * 4, by * 4 : (by + 1) * 4, bx * 4 : (bx + 1) * 4]
+                        b_rmse = float(np.sqrt(np.mean(sl ** 2)))
+                        if b_rmse > worst_rmse:
+                            worst_rmse = b_rmse
+                            worst_coords = (bx, by, bz, 0)
+        else:
+            ny, nx = shape
+            for by in range((ny + 3) // 4):
+                for bx in range((nx + 3) // 4):
+                    sl = diff[by * 4 : (by + 1) * 4, bx * 4 : (bx + 1) * 4]
+                    b_rmse = float(np.sqrt(np.mean(sl ** 2)))
+                    if b_rmse > worst_rmse:
+                        worst_rmse = b_rmse
+                        worst_coords = (bx, by, 0, 0)
+
+        wb = rep["worst_block"]
+        assert (wb["bx"], wb["by"], wb["bz"], wb["bw"]) == worst_coords, (
+            f"{name}: worst_block {(wb['bx'], wb['by'], wb['bz'], wb['bw'])} != {worst_coords}"
+        )
+        assert abs(wb["rmse"] - worst_rmse) <= tol
+        assert sum(b["count"] for b in rep["histogram"]) == arr.size
+        pct = rep["percentiles"]
+        assert pct["p50_block_rmse"] <= pct["p95_block_rmse"] <= pct["p99_block_rmse"] <= pct["max_block_rmse"]
+
+        results.append(
+            {
+                "name": name,
+                "shape": str(shape),
+                "dtype": str(arr.dtype),
+                "mode": "analyze --json",
+                "mbt_bytes": len(zfp_bytes),
+                "py_bytes": len(py_bytes),
+                "exact_stream_bytes": True,
+                "max_abs_err": np_max_err,
+                "verify": f"worst_block={worst_coords}",
+            }
+        )
+    return results
+
+
+def verify_cli_progressive_zfpy(tmpdir: str) -> list[dict]:
+    results = []
+    prog_specs = [
+        ("cli_prog_zfpy_3d_rev", (9, 13, 11), np.float64, "reversible", {}),
+        ("cli_prog_zfpy_2d_prec", (16, 20), np.float32, "precision=24", {"precision": 24}),
+    ]
+    for name, shape, dtype, mode_label, zfpy_kwargs in prog_specs:
+        arr = make_array(shape, dtype, 201 if dtype == np.float64 else 202)
+        py_zfp = os.path.join(tmpdir, f"{name}_zfpy.zfp")
+        # Official zfpy encodes the stream; MoonBit progressive CLI decodes at ratios 0.35 -> 0.65 -> 1.0
+        py_bytes = zfpy.compress_numpy(arr, write_header=True, **zfpy_kwargs)
+        open(py_zfp, "wb").write(py_bytes)
+
+        rmses = []
+        for ratio in [0.35, 0.65, 1.0]:
+            out_npy = os.path.join(tmpdir, f"{name}_r{int(ratio * 100)}.npy")
+            run_cli("progressive", py_zfp, out_npy, "--ratio", str(ratio))
+            recon = np.load(out_npy, allow_pickle=False)
+            assert recon.shape == arr.shape and recon.dtype == arr.dtype
+            rmse = float(np.sqrt(np.mean((arr.astype(np.float64) - recon.astype(np.float64)) ** 2)))
+            rmses.append(rmse)
+
+        assert rmses[0] >= rmses[1] >= rmses[2], f"{name}: non-monotonic RMSE {rmses}"
+        assert rmses[0] > rmses[2], f"{name}: expected progressive improvement {rmses}"
+        if mode_label == "reversible":
+            assert rmses[2] == 0.0, f"{name}: expected exact recovery at ratio=1.0, got rmse={rmses[2]}"
+
+        results.append(
+            {
+                "name": name,
+                "shape": str(shape),
+                "dtype": str(arr.dtype),
+                "mode": f"prog({mode_label})",
+                "mbt_bytes": len(py_bytes),
+                "py_bytes": len(py_bytes),
+                "exact_stream_bytes": True,
+                "max_abs_err": rmses[2],
+                "verify": f"rmse={rmses[0]:.3e}->{rmses[1]:.3e}->{rmses[2]:.3e}",
+            }
+        )
+    return results
+
+
+def verify_cli_bundle_roundtrip(tmpdir: str) -> list[dict]:
+    arr_temp = make_array((7, 9, 11), np.float64, 301)
+    arr_vel = make_array((14, 18), np.float32, 302)
+
+    temp_npy = os.path.join(tmpdir, "bundle_temp.npy")
+    vel_npy = os.path.join(tmpdir, "bundle_vel.npy")
+    temp_zfp = os.path.join(tmpdir, "bundle_temp.zfp")
+    vel_zfp = os.path.join(tmpdir, "bundle_vel.zfp")
+    bundle_path = os.path.join(tmpdir, "dataset.zfpb")
+    temp_unpacked = os.path.join(tmpdir, "bundle_temp_out.zfp")
+    vel_unpacked = os.path.join(tmpdir, "bundle_vel_out.zfp")
+
+    np.save(temp_npy, arr_temp, allow_pickle=False)
+    np.save(vel_npy, arr_vel, allow_pickle=False)
+    run_cli("compress", temp_npy, temp_zfp, "--reversible")
+    run_cli("compress", vel_npy, vel_zfp, "--tolerance", "1e-3")
+
+    run_cli(
+        "bundle",
+        "pack",
+        bundle_path,
+        f"temperature={temp_zfp}",
+        f"velocity={vel_zfp}",
+        "--meta",
+        "solver=navier-stokes",
+        "--meta",
+        "step=100",
+    )
+    list_out = run_cli("bundle", "list", bundle_path)
+    assert "entries=2" in list_out and "solver=navier-stokes" in list_out, list_out
+    assert "name=temperature" in list_out and "name=velocity" in list_out, list_out
+
+    run_cli("bundle", "unpack", bundle_path, "temperature", temp_unpacked)
+    run_cli("bundle", "unpack", bundle_path, "velocity", vel_unpacked)
+
+    orig_temp_bytes = open(temp_zfp, "rb").read()
+    unpacked_temp_bytes = open(temp_unpacked, "rb").read()
+    orig_vel_bytes = open(vel_zfp, "rb").read()
+    unpacked_vel_bytes = open(vel_unpacked, "rb").read()
+
+    assert orig_temp_bytes == unpacked_temp_bytes, "bundle temperature .zfp mismatch"
+    assert orig_vel_bytes == unpacked_vel_bytes, "bundle velocity .zfp mismatch"
+
+    # Official zfpy must cleanly decode unpacked streams
+    dec_temp = zfpy.decompress_numpy(unpacked_temp_bytes)
+    dec_vel = zfpy.decompress_numpy(unpacked_vel_bytes)
+    assert np.array_equal(dec_temp, arr_temp)
+    vel_err = float(np.max(np.abs(dec_vel.astype(np.float64) - arr_vel.astype(np.float64))))
+    assert vel_err <= 1e-3
+
+    return [
+        {
+            "name": "cli_bundle_temp",
+            "shape": str(arr_temp.shape),
+            "dtype": "float64",
+            "mode": "bundle(rev)",
+            "mbt_bytes": len(unpacked_temp_bytes),
+            "py_bytes": len(zfpy.compress_numpy(arr_temp, write_header=True)),
+            "exact_stream_bytes": unpacked_temp_bytes == zfpy.compress_numpy(arr_temp, write_header=True),
+            "max_abs_err": 0.0,
+            "verify": "crc32+zfpy-ok",
+        },
+        {
+            "name": "cli_bundle_vel",
+            "shape": str(arr_vel.shape),
+            "dtype": "float32",
+            "mode": "bundle(acc=1e-3)",
+            "mbt_bytes": len(unpacked_vel_bytes),
+            "py_bytes": len(zfpy.compress_numpy(arr_vel, write_header=True, tolerance=1e-3)),
+            "exact_stream_bytes": unpacked_vel_bytes == zfpy.compress_numpy(arr_vel, write_header=True, tolerance=1e-3),
+            "max_abs_err": vel_err,
+            "verify": "crc32+zfpy-ok",
+        },
+    ]
+
+
 def main() -> int:
     if not os.path.exists(CLI_EXE):
         print(f"CLI executable not found at {CLI_EXE}; run `moon build --target native` first.", file=sys.stderr)
@@ -270,6 +473,30 @@ def main() -> int:
             {},
             0.0,
         ),
+        (
+            "3d_large_f64_acc",
+            make_array((19, 23, 17), np.float64, 23),
+            "tolerance=1e-4",
+            ["--tolerance", "1e-4"],
+            {"tolerance": 1e-4},
+            1e-4,
+        ),
+        (
+            "4d_large_f32_prec",
+            make_array((7, 5, 6, 5), np.float32, 24),
+            "precision=18",
+            ["--precision", "18"],
+            {"precision": 18},
+            None,
+        ),
+        (
+            "3d_large_f64_rev",
+            make_array((17, 19, 13), np.float64, 25),
+            "reversible",
+            ["--reversible"],
+            {},
+            0.0,
+        ),
     ]
 
     raw_cases = [
@@ -285,6 +512,9 @@ def main() -> int:
         for args in raw_cases:
             results.append(verify_raw_case(tmpdir, *args))
         results.extend(verify_cli_diff_and_block(tmpdir))
+        results.extend(verify_cli_analyze_json(tmpdir))
+        results.extend(verify_cli_progressive_zfpy(tmpdir))
+        results.extend(verify_cli_bundle_roundtrip(tmpdir))
 
         print(f"Verified {len(results)} bidirectional LLNL/zfp (zfpy {zfpy.__version__}) cases:")
         for r in results:
