@@ -10,6 +10,10 @@ fn print_usage() -> Unit {
   println("  zfp verify <input.npy> <output.zfp>")
   println("  zfp diff <a.npy> <b.npy>")
   println("  zfp block <input.zfp> <bx> [by] [bz] [bw]")
+  println("  zfp analyze <orig.npy> <file.zfp> [--json]")
+  println(
+    "  zfp progressive <file.zfp> <out.npy> --ratio <0..1> [--max-planes P]",
+  )
   println("  zfp benchmark")
 }
 
@@ -372,6 +376,136 @@ fn run_cli(args : Array[String]) -> Unit raise {
     }
     println(
       "block coords=(\{bx},\{by},\{bz},\{bw}) dtype=\{format_type(hdr.scalar_type)} count=\{count} values=[\{sb.to_string()}]",
+    )
+    return
+  }
+  if cmd == "analyze" {
+    if args.length() < 4 {
+      fail("analyze requires <orig.npy> <file.zfp> [--json]")
+    }
+    let orig_path = args[2]
+    let zfp_path = args[3]
+    let mut as_json = false
+    for i = 4; i < args.length(); i = i + 1 {
+      if args[i] == "--json" {
+        as_json = true
+      } else {
+        fail("Unknown flag for analyze: \{args[i]}")
+      }
+    }
+    let orig_bytes = @fs.read_file_to_bytes(orig_path)
+    let orig = @zfp.parse_npy(orig_bytes) catch {
+      e => fail(format_zfp_error(e))
+    }
+    let zfp_bytes = @fs.read_file_to_bytes(zfp_path)
+    let (dec, hdr) = decompress_to_npy(zfp_bytes) catch {
+      e => fail(format_zfp_error(e))
+    }
+    if orig.shape != hdr.shape || orig.scalar_type != hdr.scalar_type {
+      fail("Metadata mismatch between <orig.npy> and <file.zfp>")
+    }
+    let report = match (orig.payload, dec.payload) {
+      (Float64Data(a), Float64Data(b)) =>
+        @zfp.analyze_f64(a, b, hdr.shape, zfp_bytes.length()) catch {
+          e => fail(format_zfp_error(e))
+        }
+      (Float32Data(a), Float32Data(b)) =>
+        @zfp.analyze_f32(a, b, hdr.shape, zfp_bytes.length()) catch {
+          e => fail(format_zfp_error(e))
+        }
+      _ =>
+        fail(
+          "analyze supports Float64 and Float32 fields, got \{format_type(hdr.scalar_type)}",
+        )
+    }
+    if as_json {
+      println(report.to_json())
+    } else {
+      println(
+        "analyze dtype=\{format_type(report.scalar_type)} shape=\{format_shape(report.shape)} blocks=\{report.block_count} exact_blocks=\{report.exact_block_count}",
+      )
+      println(
+        "  ratio=\{report.compression_ratio} bpp=\{report.effective_bpp} global_rmse=\{report.global_rmse} max_abs_err=\{report.global_max_abs_error} psnr_db=\{report.global_psnr_db}",
+      )
+      println(
+        "  worst_block=(\{report.worst_block.bx},\{report.worst_block.by},\{report.worst_block.bz},\{report.worst_block.bw}) rmse=\{report.worst_block.rmse} max_err=\{report.worst_block.max_abs_error}",
+      )
+      println(
+        "  percentiles: p50=\{report.p50_block_rmse} p95=\{report.p95_block_rmse} p99=\{report.p99_block_rmse} max=\{report.max_block_rmse}",
+      )
+    }
+    return
+  }
+  if cmd == "progressive" {
+    if args.length() < 4 {
+      fail(
+        "progressive requires <file.zfp> <out.npy> --ratio <0..1> [--max-planes P]",
+      )
+    }
+    let in_path = args[2]
+    let out_path = args[3]
+    let mut ratio = 1.0
+    let mut max_planes = 64
+    let mut i = 4
+    while i < args.length() {
+      let flag = args[i]
+      if flag == "--ratio" || flag == "-r" {
+        if i + 1 >= args.length() {
+          fail("Missing value after \{flag}")
+        }
+        ratio = @string.parse_double(args[i + 1])
+        i += 2
+      } else if flag == "--max-planes" {
+        if i + 1 >= args.length() {
+          fail("Missing value after \{flag}")
+        }
+        max_planes = @string.parse_int(args[i + 1])
+        i += 2
+      } else {
+        fail("Unknown flag for progressive: \{flag}")
+      }
+    }
+    let zfp_bytes = @fs.read_file_to_bytes(in_path)
+    let hdr = @zfp.inspect_header(zfp_bytes) catch {
+      e => fail(format_zfp_error(e))
+    }
+    let payload = match hdr.scalar_type {
+      Float64 => {
+        let (vals, _, _) = @zfp.decompress_progressive_f64(
+          zfp_bytes,
+          budget_ratio=ratio,
+          max_planes~,
+        ) catch {
+          e => fail(format_zfp_error(e))
+        }
+        @zfp.NpyPayload::Float64Data(vals)
+      }
+      Float32 => {
+        let (vals, _, _) = @zfp.decompress_progressive_f32(
+          zfp_bytes,
+          budget_ratio=ratio,
+          max_planes~,
+        ) catch {
+          e => fail(format_zfp_error(e))
+        }
+        @zfp.NpyPayload::Float32Data(vals)
+      }
+      _ =>
+        fail(
+          "progressive supports Float64 and Float32 streams, got \{format_type(hdr.scalar_type)}",
+        )
+    }
+    let out_npy : @zfp.NpyArray = {
+      scalar_type: hdr.scalar_type,
+      shape: hdr.shape,
+      payload,
+    }
+    let out_bytes = @zfp.serialize_npy(out_npy) catch {
+      e => fail(format_zfp_error(e))
+    }
+    @fs.write_bytes_to_file(out_path, out_bytes)
+    println(
+      "progressive type=\{format_type(hdr.scalar_type)} shape=\{format_shape(hdr.shape)} ratio=\{ratio} max_planes=\{max_planes} out_bytes=\{out_bytes.length()}",
     )
     return
   }
