@@ -32,6 +32,10 @@ pub const ZFP_MIN_EXP : Int32 = -1074
 
 pub const ZFP_MODE_SHORT_MAX : UInt64 = 4094
 
+pub fn analyze_f32(Array[Float], Array[Float], ZfpShape, Int32) -> FieldAnalysis raise ZfpError
+
+pub fn analyze_f64(Array[Double], Array[Double], ZfpShape, Int32) -> FieldAnalysis raise ZfpError
+
 pub fn block_count(ZfpShape) -> Int32
 
 pub fn compress_f32(Array[Float], ZfpShape, ZfpMode) -> Bytes raise ZfpError
@@ -52,6 +56,8 @@ pub fn compress_i64(Array[Int64], ZfpShape, ZfpMode) -> Bytes raise ZfpError
 
 pub fn compress_i64_raw(Array[Int64], ZfpShape, ZfpMode) -> Bytes raise ZfpError
 
+pub fn compress_slab_chunks_f64(Array[Double], ZfpShape, ZfpMode, slab_thickness? : Int32) -> Array[Bytes] raise ZfpError
+
 pub fn compress_strided_f32(Array[Float], StridedLayout, ZfpMode) -> Bytes raise ZfpError
 
 pub fn compress_strided_f64(Array[Double], StridedLayout, ZfpMode) -> Bytes raise ZfpError
@@ -63,6 +69,8 @@ pub fn compress_u8(Array[Byte], ZfpShape, ZfpMode) -> Bytes raise ZfpError
 pub fn compute_error_metrics_f32(Array[Float], Array[Float], Int32) -> ZfpMetrics raise ZfpError
 
 pub fn compute_error_metrics_f64(Array[Double], Array[Double], Int32) -> ZfpMetrics raise ZfpError
+
+pub fn crc32_ieee(Bytes) -> UInt32
 
 pub fn decode_field_metadata(UInt64) -> (ZfpType, ZfpShape) raise ZfpError
 
@@ -102,6 +110,12 @@ pub fn decompress_i64(Bytes) -> (Array[Int64], ZfpShape, ZfpHeader) raise ZfpErr
 
 pub fn decompress_i64_raw(Bytes, ZfpShape, ZfpMode) -> Array[Int64] raise ZfpError
 
+pub fn decompress_progressive_f32(Bytes, budget_ratio? : Double, max_planes? : Int32) -> (Array[Float], ZfpShape, ZfpHeader) raise ZfpError
+
+pub fn decompress_progressive_f64(Bytes, budget_ratio? : Double, max_planes? : Int32) -> (Array[Double], ZfpShape, ZfpHeader) raise ZfpError
+
+pub fn decompress_slab_chunks_f64(Array[Bytes], slab_thickness? : Int32) -> (Array[Double], ZfpShape, ZfpHeader) raise ZfpError
+
 pub fn decompress_strided_f32_into(Bytes, Array[Float], StridedLayout) -> ZfpHeader raise ZfpError
 
 pub fn decompress_strided_f64_into(Bytes, Array[Double], StridedLayout) -> ZfpHeader raise ZfpError
@@ -132,6 +146,8 @@ pub fn encode_ints_64(BitWriter, Int32, Int32, Array[UInt64], Int32) -> Int32
 
 pub fn encode_stream_mode(ZfpParams) -> (UInt64, Int32)
 
+pub fn extract_bundle_entry(Bytes, String) -> BundleEntry raise ZfpError
+
 pub fn fwd_xform_i32(Array[Int32], Int32) -> Unit
 
 pub fn fwd_xform_i64(Array[Int64], Int32) -> Unit
@@ -154,6 +170,10 @@ pub fn inv_xform_i32(Array[Int32], Int32) -> Unit
 
 pub fn inv_xform_i64(Array[Int64], Int32) -> Unit
 
+pub fn list_bundle_entries(Bytes) -> Array[BundleEntryInfo] raise ZfpError
+
+pub fn pack_bundle(Array[(String, Bytes)], meta? : Array[BundleMeta]) -> Bytes raise ZfpError
+
 pub fn[T : Default] pad_block_line(Array[T], Int32, Int32, Int32) -> Unit
 
 pub fn parse_npy(Bytes) -> NpyArray raise ZfpError
@@ -167,6 +187,8 @@ pub let perm_3 : Array[Int32]
 pub let perm_4 : Array[Int32]
 
 pub fn perm_for_dims(Int32) -> Array[Int32]
+
+pub fn progressive_rate_curve(Array[Double], Bytes, Array[Double]) -> Array[ProgressivePoint] raise ZfpError
 
 pub fn promote_i16_array(Array[Int32]) -> Array[Int32] raise ZfpError
 
@@ -210,9 +232,13 @@ pub fn serialize_npy(NpyArray) -> Bytes raise ZfpError
 
 pub fn strided_contiguous(ZfpShape, offset? : Int32) -> StridedLayout
 
+pub fn to_json(FieldAnalysis, include_blocks? : Bool) -> String
+
 pub fn uint2int32(UInt32) -> Int32
 
 pub fn uint2int64(UInt64) -> Int64
+
+pub fn unpack_bundle(Bytes) -> ZfpBundle raise ZfpError
 
 pub fn write_full_header(BitWriter, ZfpType, ZfpShape, ZfpParams) -> Int32 raise ZfpError
 
@@ -258,6 +284,72 @@ pub fn BitWriter::write_bit(Self, Int32) -> Unit
 pub fn BitWriter::write_bits(Self, UInt64, Int32) -> UInt64
 pub fn BitWriter::wtell(Self) -> Int32
 
+#derive(Eq, @debug.Debug)
+pub(all) struct BlockErrorStats {
+  block_idx : Int32
+  bx : Int32
+  by : Int32
+  bz : Int32
+  bw : Int32
+  element_count : Int32
+  rmse : Double
+  max_abs_error : Double
+  mean_abs_error : Double
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct BundleEntry {
+  name : String
+  payload : Bytes
+  crc32 : UInt32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct BundleEntryInfo {
+  name : String
+  payload_bytes : Int32
+  crc32 : UInt32
+  header : ZfpHeader?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct BundleMeta {
+  key : String
+  value : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ErrorBucket {
+  label : String
+  lower : Double
+  upper : Double
+  count : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct FieldAnalysis {
+  shape : ZfpShape
+  scalar_type : ZfpType
+  element_count : Int32
+  compressed_bytes : Int32
+  uncompressed_bytes : Int32
+  compression_ratio : Double
+  effective_bpp : Double
+  global_rmse : Double
+  global_max_abs_error : Double
+  global_psnr_db : Double
+  block_count : Int32
+  exact_block_count : Int32
+  worst_block : BlockErrorStats
+  p50_block_rmse : Double
+  p95_block_rmse : Double
+  p99_block_rmse : Double
+  max_block_rmse : Double
+  histogram : Array[ErrorBucket]
+  blocks : Array[BlockErrorStats]
+}
+pub fn FieldAnalysis::to_json(Self, include_blocks? : Bool) -> String
+
 pub(all) struct NpyArray {
   scalar_type : ZfpType
   shape : ZfpShape
@@ -272,6 +364,41 @@ pub(all) enum NpyPayload {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) struct ProgressivePoint {
+  budget_ratio : Double
+  target_bytes : Int32
+  rmse : Double
+  max_abs_error : Double
+  psnr_db : Double
+}
+
+pub struct SlabStreamReader {
+  mut outer_cursor : Int32
+  mut eof : Bool
+  // private fields
+}
+pub fn SlabStreamReader::feed_chunk(Self, Bytes) -> Unit
+pub fn SlabStreamReader::header(Self) -> ZfpHeader? raise ZfpError
+pub fn SlabStreamReader::mark_eof(Self) -> Unit
+pub fn SlabStreamReader::new() -> Self
+pub fn SlabStreamReader::read_next_slab_f64(Self, slab_thickness? : Int32) -> (Array[Double], Int32)? raise ZfpError
+
+pub struct SlabStreamWriter {
+  shape : ZfpShape
+  scalar_type : ZfpType
+  params : ZfpParams
+  slice_elems : Int32
+  total_outer : Int32
+  mut outer_cursor : Int32
+  mut finished : Bool
+  // private fields
+}
+pub fn SlabStreamWriter::finish(Self) -> Bytes raise ZfpError
+pub fn SlabStreamWriter::new(ZfpShape, ZfpMode, scalar_type? : ZfpType) -> Self raise ZfpError
+pub fn SlabStreamWriter::write_slab_f32(Self, Array[Float], Int32) -> Bytes raise ZfpError
+pub fn SlabStreamWriter::write_slab_f64(Self, Array[Double], Int32) -> Bytes raise ZfpError
+
+#derive(Eq, @debug.Debug)
 pub(all) struct StridedLayout {
   offset : Int32
   shape : ZfpShape
@@ -280,6 +407,32 @@ pub(all) struct StridedLayout {
   sz : Int32
   sw : Int32
 }
+
+pub struct SubArrayView2D {
+  parent : ZfpArray2D
+  x0 : Int32
+  y0 : Int32
+  nx : Int32
+  ny : Int32
+}
+pub fn SubArrayView2D::extract_dense(Self) -> Array[Double]
+pub fn SubArrayView2D::flush(Self) -> Unit
+pub fn SubArrayView2D::get(Self, Int32, Int32) -> Double
+pub fn SubArrayView2D::set(Self, Int32, Int32, Double) -> Unit
+
+pub struct SubArrayView3D {
+  parent : ZfpArray3D
+  x0 : Int32
+  y0 : Int32
+  z0 : Int32
+  nx : Int32
+  ny : Int32
+  nz : Int32
+}
+pub fn SubArrayView3D::extract_dense(Self) -> Array[Double]
+pub fn SubArrayView3D::flush(Self) -> Unit
+pub fn SubArrayView3D::get(Self, Int32, Int32, Int32) -> Double
+pub fn SubArrayView3D::set(Self, Int32, Int32, Int32, Double) -> Unit
 
 pub struct ZfpArray1D {
   nx : Int32
@@ -309,6 +462,7 @@ pub fn ZfpArray2D::from_array(Array[Double], Int32, Int32, rate? : Double, cache
 pub fn ZfpArray2D::get(Self, Int32, Int32) -> Double
 pub fn ZfpArray2D::new(Int32, Int32, rate? : Double, cache_slots? : Int32) -> Self raise ZfpError
 pub fn ZfpArray2D::set(Self, Int32, Int32, Double) -> Unit
+pub fn ZfpArray2D::sub_view(Self, Int32, Int32, Int32, Int32) -> SubArrayView2D raise ZfpError
 pub fn ZfpArray2D::to_array(Self) -> Array[Double]
 
 pub struct ZfpArray3D {
@@ -326,6 +480,33 @@ pub fn ZfpArray3D::flush(Self) -> Unit
 pub fn ZfpArray3D::get(Self, Int32, Int32, Int32) -> Double
 pub fn ZfpArray3D::new(Int32, Int32, Int32, rate? : Double, cache_slots? : Int32) -> Self raise ZfpError
 pub fn ZfpArray3D::set(Self, Int32, Int32, Int32, Double) -> Unit
+pub fn ZfpArray3D::sub_view(Self, Int32, Int32, Int32, Int32, Int32, Int32) -> SubArrayView3D raise ZfpError
+
+pub struct ZfpArray4D {
+  nx : Int32
+  ny : Int32
+  nz : Int32
+  nw : Int32
+  nbx : Int32
+  nby : Int32
+  nbz : Int32
+  nbw : Int32
+  // private fields
+}
+pub fn ZfpArray4D::cache_stats(Self) -> (Int32, Int32, Int32)
+pub fn ZfpArray4D::compressed_bytes(Self) -> Int32
+pub fn ZfpArray4D::flush(Self) -> Unit
+pub fn ZfpArray4D::from_array(Array[Double], Int32, Int32, Int32, Int32, rate? : Double, cache_slots? : Int32) -> Self raise ZfpError
+pub fn ZfpArray4D::get(Self, Int32, Int32, Int32, Int32) -> Double
+pub fn ZfpArray4D::new(Int32, Int32, Int32, Int32, rate? : Double, cache_slots? : Int32) -> Self raise ZfpError
+pub fn ZfpArray4D::set(Self, Int32, Int32, Int32, Int32, Double) -> Unit
+pub fn ZfpArray4D::to_array(Self) -> Array[Double]
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ZfpBundle {
+  meta : Array[BundleMeta]
+  entries : Array[BundleEntry]
+}
 
 #derive(Eq, @debug.Debug)
 pub(all) struct ZfpHeader {
