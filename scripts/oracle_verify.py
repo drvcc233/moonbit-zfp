@@ -20,7 +20,7 @@ import tempfile
 import numpy as np
 import zfpy
 
-CLI_EXE = os.path.join(
+_BUILD_DIR = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
     "_build",
     "native",
@@ -28,7 +28,11 @@ CLI_EXE = os.path.join(
     "build",
     "cmd",
     "main",
-    "main.exe",
+)
+CLI_EXE = (
+    os.path.join(_BUILD_DIR, "main.exe")
+    if os.path.exists(os.path.join(_BUILD_DIR, "main.exe"))
+    else os.path.join(_BUILD_DIR, "main")
 )
 
 
