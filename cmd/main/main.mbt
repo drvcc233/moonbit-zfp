@@ -14,6 +14,11 @@ fn print_usage() -> Unit {
   println(
     "  zfp progressive <file.zfp> <out.npy> --ratio <0..1> [--max-planes P]",
   )
+  println(
+    "  zfp bundle pack <out.zfpb> <name1=file1.zfp> [name2=file2.zfp ...] [--meta key=val]",
+  )
+  println("  zfp bundle list <in.zfpb>")
+  println("  zfp bundle unpack <in.zfpb> <entry_name> <out.zfp>")
   println("  zfp benchmark")
 }
 
@@ -168,6 +173,28 @@ fn decompress_to_npy(
     }
   }
   ({ scalar_type: hdr.scalar_type, shape: hdr.shape, payload, }, hdr)
+}
+
+///|
+fn split_first_eq(s : String) -> (String, String) raise {
+  let lhs = StringBuilder()
+  let rhs = StringBuilder()
+  let mut found = false
+  for ch in s {
+    if !found && ch == '=' {
+      found = true
+    } else if !found {
+      lhs.write_char(ch)
+    } else {
+      rhs.write_char(ch)
+    }
+  }
+  let k = lhs.to_string()
+  let v = rhs.to_string()
+  if !found || k.is_empty() || v.is_empty() {
+    fail("Expected key=value argument, got: \{s}")
+  }
+  (k, v)
 }
 
 ///|
@@ -508,6 +535,97 @@ fn run_cli(args : Array[String]) -> Unit raise {
       "progressive type=\{format_type(hdr.scalar_type)} shape=\{format_shape(hdr.shape)} ratio=\{ratio} max_planes=\{max_planes} out_bytes=\{out_bytes.length()}",
     )
     return
+  }
+  if cmd == "bundle" {
+    if args.length() < 3 {
+      fail("bundle requires subcommand: pack | list | unpack")
+    }
+    let sub = args[2]
+    if sub == "pack" {
+      if args.length() < 5 {
+        fail(
+          "bundle pack requires <out.zfpb> <name1=file1.zfp> [name2=file2.zfp ...]",
+        )
+      }
+      let out_path = args[3]
+      let entries : Array[(String, Bytes)] = []
+      let meta : Array[@zfp.BundleMeta] = []
+      let mut i = 4
+      while i < args.length() {
+        let tok = args[i]
+        if tok == "--meta" {
+          if i + 1 >= args.length() {
+            fail("Missing key=value after --meta")
+          }
+          let (k, v) = split_first_eq(args[i + 1])
+          meta.push({ key: k, value: v, })
+          i += 2
+        } else {
+          let (name, file_path) = split_first_eq(tok)
+          let payload = @fs.read_file_to_bytes(file_path)
+          entries.push((name, payload))
+          i += 1
+        }
+      }
+      if entries.is_empty() {
+        fail("bundle pack requires at least one <name=file.zfp> entry")
+      }
+      let archive = @zfp.pack_bundle(entries, meta~) catch {
+        e => fail(format_zfp_error(e))
+      }
+      @fs.write_bytes_to_file(out_path, archive)
+      println(
+        "bundle_packed entries=\{entries.length()} meta=\{meta.length()} out_bytes=\{archive.length()}",
+      )
+      return
+    }
+    if sub == "list" {
+      if args.length() < 4 {
+        fail("bundle list requires <in.zfpb>")
+      }
+      let raw = @fs.read_file_to_bytes(args[3])
+      let bundle = @zfp.unpack_bundle(raw) catch {
+        e => fail(format_zfp_error(e))
+      }
+      let infos = @zfp.list_bundle_entries(raw) catch {
+        e => fail(format_zfp_error(e))
+      }
+      println(
+        "bundle entries=\{infos.length()} meta=\{bundle.meta.length()} total_bytes=\{raw.length()}",
+      )
+      for m in bundle.meta {
+        println("  meta: \{m.key}=\{m.value}")
+      }
+      for info in infos {
+        let hdr_desc = match info.header {
+          Some(h) =>
+            "dtype=\{format_type(h.scalar_type)} shape=\{format_shape(h.shape)} mode=\{h.params.mode_kind()}"
+          None => "raw-payload"
+        }
+        println(
+          "  entry: name=\{info.name} bytes=\{info.payload_bytes} crc32=\{info.crc32} \{hdr_desc}",
+        )
+      }
+      return
+    }
+    if sub == "unpack" {
+      if args.length() < 6 {
+        fail("bundle unpack requires <in.zfpb> <entry_name> <out.zfp>")
+      }
+      let in_path = args[3]
+      let entry_name = args[4]
+      let out_path = args[5]
+      let raw = @fs.read_file_to_bytes(in_path)
+      let entry = @zfp.extract_bundle_entry(raw, entry_name) catch {
+        e => fail(format_zfp_error(e))
+      }
+      @fs.write_bytes_to_file(out_path, entry.payload)
+      println(
+        "bundle_unpacked entry=\{entry.name} bytes=\{entry.payload.length()} crc32=\{entry.crc32}",
+      )
+      return
+    }
+    fail("Unknown bundle subcommand: \{sub}")
   }
   fail("Unknown command: \{cmd}")
 }
