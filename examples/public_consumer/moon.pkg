@@ -1,0 +1,5 @@
+import {
+  "drvcc233/zfp",
+}
+
+pkgtype(kind: "executable")

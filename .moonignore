@@ -1,0 +1,7 @@
+scripts/
+tools/
+examples/
+_build/
+target/
+.mooncakes/
+.github/

@@ -186,7 +186,7 @@ pub fn SlabStreamWriter::write_slab_f64(
         w_loc += 4
       }
     }
-    _ => ()
+    Dim1(_) | Dim2(_, _) => ()
   }
 
   self.outer_cursor += slab_slices
@@ -273,7 +273,7 @@ pub fn SlabStreamWriter::write_slab_f32(
         w_loc += 4
       }
     }
-    _ => ()
+    Dim1(_) | Dim2(_, _) => ()
   }
 
   self.outer_cursor += slab_slices
@@ -519,7 +519,7 @@ pub fn SlabStreamReader::read_next_slab_f64(
         w_loc += 4
       }
     }
-    _ => ()
+    Dim1(_) | Dim2(_, _) => ()
   }
 
   self.bit_pos = r.rtell()

@@ -1,6 +1,11 @@
 # moonbit-zfp (`drvcc233/zfp`)
 
+[![mooncakes.io](https://img.shields.io/badge/mooncakes.io-drvcc233%2Fzfp-blue)](https://mooncakes.io/docs/drvcc233/zfp) [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-green.svg)](LICENSE) [![CI](https://github.com/drvcc233/moonbit-zfp/actions/workflows/ci.yml/badge.svg)](https://github.com/drvcc233/moonbit-zfp/actions/workflows/ci.yml)
+
 Pure-MoonBit implementation (zero C/FFI runtime dependency in the core library) of the **ZFP compressed array format & codec (v5)** and multi-dimensional scientific compression suite, ported from [LLNL/zfp](https://github.com/LLNL/zfp) (BSD-3-Clause). Supports **1D, 2D, 3D, and 4D** arrays of `Float64`, `Float32`, `Int32`, and `Int64`, partial boundary blocks (non-multiple-of-4 extents), all 5 ZFP compression modes (`Reversible`, `FixedRate`, `FixedPrecision`, `FixedAccuracy`, `Expert`), built-in NumPy `.npy` v1.0/v2.0 parsing/serialization, and a standalone CLI (`cmd/main`).
+
+- **Install (`mooncakes.io`)**: `moon add drvcc233/zfp`
+- **Package Docs**: <https://mooncakes.io/docs/drvcc233/zfp>
 
 Compressed streams produced by `drvcc233/zfp` are **bit-for-bit byte-identical** and bidirectionally interoperable with official LLNL `zfpy 1.0.1` across all 1D–4D dimensions, scalar types, and compression modes.
 
@@ -8,19 +13,33 @@ Compressed streams produced by `drvcc233/zfp` are **bit-for-bit byte-identical**
 
 ## Verified Toolchain & Supported Targets
 
-Verified with:
+Verified with (`moonc >= 1.0.0-rc3`):
 
 ```text
-moon 0.1.20261207 (454d7df 2026-12-07)
-moonc v1.0.0-rc2+ca74ebe6d (2026-12-04)
-moonrun 0.1.20261207 (454d7df 2026-12-07)
+moon 0.1.20261218 (6ec65ea 2026-12-18)
+moonc v1.0.0-rc3+59b6157b9 (2026-12-22)
+moonrun 0.1.20261218 (6ec65ea 2026-12-18)
 ```
 
-Supported compilation targets (all verified under `--deny-warn`):
+Supported compilation targets (all verified under `--deny-warn` in both debug and `--release` modes):
 - `wasm`
-- `wasm-gc`
-- `js`
-- `native`
+- `wasm-gc` (`--release` verified)
+- `js` (`--release` verified)
+- `native` (`--release` verified)
+
+---
+
+## Feature Matrix
+
+| Capability | Functions / Modes | Verification |
+| :--- | :--- | :--- |
+| 1D–4D Lossless & Lossy Codec | `compress_f64`/`f32`/`i32`/`i64`, `decompress_*` (`Reversible`, `FixedRate`, `FixedPrecision`, `FixedAccuracy`, `Expert`) | Bit-exact with `zfpy 1.0.1` |
+| Headerless Raw & O(1) Block Decode | `compress_*_raw`, `decompress_*_raw`, `decompress_block_at_*` | Matches `zfpy(..., write_header=False)` |
+| Strided / ROI & Integer Promotion | `StridedLayout`, `compress_u8`/`i16`/`u16` | Zero-copy sub-volume parity |
+| Cached Random-Access Arrays | `ZfpArray1D`..`ZfpArray4D`, `SubArrayView2D`/`3D` | Block cache dirty writeback |
+| Spatial Diagnostics & Progressive | `analyze_f64`/`f32`, `FieldAnalysis::to_json`, `decompress_progressive_*` | Monotonic RMSE decay |
+| `.zfpb` Archive & Slab Streaming | `pack_bundle`/`unpack_bundle` (CRC32), `SlabStreamWriter`/`Reader`, `compress_slab_chunks_*` | Bit-exact streaming parity |
+| NumPy `.npy` I/O & CLI | `parse_npy`/`serialize_npy` (C/Fortran, `<f8`/`>f8`...), `cmd/main` | Pure MoonBit zero-FFI |
 
 ---
 
@@ -186,7 +205,27 @@ Every case above is cross-decoded in both directions (`moonbit-zfp -> zfpy` and 
 
 ---
 
+## Verification & Packaging
+
+```bash
+python3 tools/check-moonc-version.py
+moon fmt --check
+moon info --target wasm-gc
+moon check --target all --deny-warn
+moon test --target all --deny-warn
+moon test --target js --release --deny-warn
+moon test --target wasm-gc --release --deny-warn
+moon test --target native --release --deny-warn
+moon build --target js --release --deny-warn
+moon build --target wasm-gc --release --deny-warn
+moon build --target native --release --deny-warn
+moon package --list
+(cd examples/public_consumer && moon run .)
+```
+
+---
+
 ## License & Upstream Attribution
 
-- **Project License**: [Apache-2.0](./LICENSE)
-- **Upstream Reference**: [LLNL/zfp](https://github.com/LLNL/zfp) (Copyright (c) 2014-2023, Lawrence Livermore National Security, LLC and other zfp project contributors, **BSD-3-Clause** — see [NOTICE](./NOTICE)).
+- **Project License**: [Apache-2.0](./LICENSE) (see [NOTICE](./NOTICE) and [SOURCES.md](./SOURCES.md))
+- **Upstream Reference**: [LLNL/zfp](https://github.com/LLNL/zfp) (Copyright (c) 2014-2026, Lawrence Livermore National Security, LLC and other zfp project contributors, **BSD-3-Clause** — see [NOTICE](./NOTICE)).

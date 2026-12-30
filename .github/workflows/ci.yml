@@ -12,36 +12,52 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Install MoonBit toolchain
+      - name: Install MoonBit toolchain (>= rc3)
         run: |
           curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
           echo "$HOME/.moon/bin" >> $GITHUB_PATH
 
-      - name: moon version --all
-        run: moon version --all
+      - name: Check moonc >= 1.0.0-rc3
+        run: |
+          moon version --all
+          python3 tools/check-moonc-version.py
 
       - name: Update mooncakes index
         run: moon update
 
-      - name: Check formatting & generate interfaces
+      - name: Check formatting & interface generation
         run: |
           moon fmt --check
-          moon info
-          git diff --stat pkg.generated.mbti cmd/main/pkg.generated.mbti || true
+          moon info --target wasm-gc
+          git diff --exit-code -- '*.mbti'
 
       - name: Check all targets (--deny-warn)
-        run: moon check --deny-warn --target all
+        run: moon check --target all --deny-warn
 
-      - name: Test all targets (--deny-warn)
-        run: moon test --deny-warn --target all
+      - name: Test all targets debug (--deny-warn)
+        run: moon test --target all --deny-warn
 
-      - name: Build all targets
-        run: moon build --target all
+      - name: Test 3 targets release (--deny-warn)
+        run: |
+          moon test --target js --release --deny-warn
+          moon test --target wasm-gc --release --deny-warn
+          moon test --target native --release --deny-warn
+
+      - name: Build 3 targets release (--deny-warn)
+        run: |
+          moon build --target js --release --deny-warn
+          moon build --target wasm-gc --release --deny-warn
+          moon build --target native --release --deny-warn
+
+      - name: Verify package manifest & public consumer
+        run: |
+          moon package --list
+          (cd examples/public_consumer && moon run .)
 
       - name: Run CLI benchmark
         run: moon run cmd/main -- benchmark
 
-      - name: Bidirectional LLNL/zfp (zfpy) oracle verification
+      - name: Bidirectional LLNL/zfp (zfpy) 35-case oracle verification
         run: |
           python3 -m pip install numpy zfpy
           python3 scripts/oracle_verify.py

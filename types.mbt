@@ -350,7 +350,7 @@ pub fn resolve_params(
       match scalar_type {
         Float32 => if bits < 9 { bits = 9 }
         Float64 => if bits < 12 { bits = 12 }
-        _ => ()
+        Int32 | Int64 => ()
       }
       if bits < 1 {
         bits = 1
